@@ -64,7 +64,19 @@ What each part would take, from reading SparseSpec (estimates, not tried):
 | **predictor in the loop** | coverage and hidden states are already computed for logging; online α is in the checker | **Small.** Call `Predictor.predict` each cycle; `engine/time_predictor.py` measures its cost (not run yet). |
 
 Rough total: b switching in hours, k switching in 1-2 days with validation, k = 0 another day or so.
-A cheaper intermediate result: live b switching plus a live "speculation on/off" policy on chat.
+
+**What to build first: k, not b.** Simulated speedup over vanilla when only one knob adapts:
+
+| policy | 1.7B chat | 1.7B code | 1.7B math | 8B chat | 8B code | 8B math |
+|---|---|---|---|---|---|---|
+| SparseSpec default (k = 8, b = 5%) | 0.46 | 1.04 | 1.09 | 0.61 | 0.86 | 0.90 |
+| adapt b only (k fixed at 8; `ablate_sparsity_only`) | 0.59 | 1.11 | 1.15 | 0.55 | 0.92 | 0.96 |
+| adapt k only, incl. k = 0 (b fixed at 5%; `ablate_draft_only`) | 1.00 | 1.20 | 1.24 | 1.00 | 1.05 | 1.07 |
+| full CoverSpec (both) | 1.00 | 1.24 | 1.26 | 1.00 | 1.06 | 1.08 |
+
+Live b switching alone (the easy part) would beat SparseSpec's default but not vanilla, since it can't
+turn speculation off. Adapting k does nearly all the work, mostly through k = 0. **Cheapest convincing
+live demo: per-cycle switching between k = 8 and k = 0** (speculation on/off), then add k = 4/16 and b.
 
 ## Data and held-out evaluation
 - Predictor (Rachel's, one per model) trained on **train**-split logs (chat 100 / code 100 / math 150
