@@ -4,13 +4,23 @@ Adaptive draft length k and KV budget b for SparseSpec, chosen per cycle by a sm
 that can use attention coverage. Evaluated in a replay simulator built from logged runs.
 
 > [!WARNING]
-> **All CoverSpec numbers below are simulated, not measured.** The engine runs one fixed (k, b) per run;
-> it cannot switch k or b during generation yet. CoverSpec's speedups come from replaying logs of real
-> fixed-config GPU runs (simulator matches real fixed-config runs within 1-4%), but **no live CoverSpec
-> run exists**, and predictor overhead per cycle is not yet included. Showing a real speedup needs live
-> switching in the engine: see [what that takes](docs/RESULTS.md#why-the-engine-cant-switch-yet).
+> **All CoverSpec numbers below are simulated, not measured.** The engine runs one fixed (k, b) per run
+> and cannot switch during generation yet. CoverSpec's speedups come from replaying logs of real
+> fixed-config GPU runs (the simulator matches real fixed-config runs within 1-4%); **no live CoverSpec
+> run exists.**
+>
+> **What these numbers do NOT include:**
+> 1. **The cost of choosing the configuration.** Running the predictor every cycle to pick (k, b) takes time
+>    that is not counted (`engine/time_predictor.py` would measure it; not run yet).
+> 2. **The cost of switching.** The simulator assumes k and b can change every cycle for free. That is
+>    **not implemented** in the engine, and a real implementation may add overhead (different kernels and
+>    CUDA graphs per k, rebuilding the sparse index selection per b) that shrinks the gain or makes
+>    CoverSpec **slower than vanilla**.
+>
+> Until a live run exists, treat these as upper-bound estimates, not demonstrated speedups.
+> See [what live switching takes](docs/DETAILED_RESULTS.md#live-switching-what-it-takes).
 
-**Details:** [docs/RESULTS.md](docs/RESULTS.md) (full tables, data splits, how the simulator works, all flags) ·
+**Details:** [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md) (full tables, data splits, how the simulator works, all flags) ·
 **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
 ## Results so far (SIMULATED, seed 0, held-out test prompts)
@@ -46,11 +56,11 @@ fraction of oracle ([1.7B](figures/sim/fig_fraction_of_oracle_Qwen3-1.7B.png), [
 [simulator check](figures/sim/fig_predicted_vs_measured.png). PDFs and CSVs in [figures/sim/](figures/sim/).
 
 ## Flags for the team
-0. **CoverSpec has only been simulated.** A live engine run with per-cycle switching is needed to
-   claim real speedups. **Switching k (including k = 0, speculation off) is the part worth building:**
+0. **CoverSpec has only been simulated**, excluding predictor overhead and assuming free per-cycle switching
+   (not implemented; could be slower than vanilla). A live engine run is needed to claim real speedups. **Switching k (including k = 0, speculation off) is the part worth building:**
    in simulation, adapting k alone gets nearly all of CoverSpec's gain, while adapting b alone still loses
    to vanilla on chat and on 8B. Cheapest live demo: switch between k = 8 and k = 0 per cycle
-   ([details](docs/RESULTS.md#why-the-engine-cant-switch-yet)). Engine owner's call (Maureen).
+   ([details](docs/DETAILED_RESULTS.md#live-switching-what-it-takes)). Engine owner's call (Maureen).
 1. **Coverage, the paper's central claim, doesn't help yet.** Needs a decision.
 2. **Use simulated numbers, not measured ones.** Repetition loops (Qwen3 repeating text to the 16K cap)
    make measured fixed-config throughput mostly luck under lockstep batching.
@@ -58,7 +68,7 @@ fraction of oracle ([1.7B](figures/sim/fig_fraction_of_oracle_Qwen3-1.7B.png), [
    One-line fix, but those configs would need rerunning. Maureen's call.
 4. **Not run yet:** extra seeds (error bars), batch-size sweep, predictor timing.
 
-Details on each: [docs/RESULTS.md](docs/RESULTS.md#flags-for-the-team).
+Details on each: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md#flags-for-the-team).
 
 ## Changes to shared code (runner, 2026-11-30)
 - **Simulator (`sim/`):** fixed a pooling bug in `experiments.py`: batch ids restart per split, so AIME 2026
