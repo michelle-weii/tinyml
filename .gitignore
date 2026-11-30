@@ -16,3 +16,4 @@ processed/*
 !processed/reports/
 figures/sim_*/
 jobs/watchdog_state.json
+results_live_debug/

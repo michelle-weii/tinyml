@@ -176,8 +176,78 @@ def test_tools_accept_logs(quick):
             raise AssertionError(f"sim.run_all failed:\n{res.stdout[-3000:]}\n{res.stderr[-3000:]}")
         assert os.path.exists(os.path.join(out, "summary.csv"))
         print("  simulator ran on engine-format logs; outputs:", sorted(os.listdir(out))[:6], "...")
+        check_live(tmp, root, processed, preds, out)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def check_live(tmp, root, processed, preds, sim_out):
+    """Live mode on CPU: cost fit, controller decisions == the simulator's, logs pass the checker."""
+    import watch_logs
+    from engine.live import LiveController
+    from engine.live_cost import main as fit_main
+    from engine.tests.fake_runs import MODEL, fake_live_run, prompts_for
+    from sim.policies import BatchState, CoverSpecPolicy, RequestView
+
+    cost = os.path.join(tmp, "cost", f"{MODEL}.json")
+    sys.argv = ["live_cost", "--results", root, "--model", MODEL, "--out", cost]
+    fit_main()
+    full = os.path.join(preds, "full.npz")
+
+    # 1. the controller decides exactly like the simulator's policy object on the same inputs
+    ctl = LiveController("coverspec", cost, full)
+    ref = CoverSpecPolicy(ctl.cost_model, ctl.predictor, name="coverspec")
+    rng = np.random.default_rng(3)
+    for trial in range(30):
+        pids = [f"p{i}" for i in range(int(rng.integers(1, 6)))]
+        ctl.reset()
+        views = []
+        for p in pids:
+            cov, h, ctx = np.sort(rng.random(3)).astype(np.float32), rng.standard_normal(256).astype(np.float32), int(rng.integers(50, 16000))
+            ctl.start(p, ctx, cov, h)
+            views.append(RequestView(p, ctx, cov, h, 0.8, cov, h))
+        k, budgets = ctl.decide(pids)
+        d = ref.choose(BatchState(views))
+        assert k == d.k and (k == 0 or all(abs(budgets[p] - d.budgets[p]) < 1e-9 for p in pids)), trial
+
+    # 2. fake live runs through the real recorder pass Person 3's checker; k and b really vary
+    live_root = os.path.join(tmp, "results_live")
+    for name, kw in [("coverspec", {}), ("online_alpha", {}), ("coverspec", dict(draft_lengths=(8,)))]:
+        ctl = LiveController(name, cost, full, **kw)
+        from engine.live import policy_label
+        label = policy_label(name, ctl.draft_lengths, ctl.budgets, ctl.allow_k0)
+        d = os.path.join(live_root, MODEL, "math", label, "seed0", "test")
+        used = fake_live_run(d, ctl, prompts_for("math", "test", 8, 4), np.random.default_rng(5))
+        meta = json.load(open(os.path.join(d, "run_meta.json")))
+        checks, _ = watch_logs.check(watch_logs.read_positions(d), meta, d)
+        failed = {c: v for c, v in checks.items() if not v["ok"]}
+        assert not failed, (label, failed)
+        assert set(used) <= {0} | set(ctl.draft_lengths), used
+        print(f"  live {label}: k chosen per cycle {dict(sorted(used.items()))}, checker PASS")
+    # 3. with costs where every option is competitive, k, b and on/off switches all get exercised
+    tight = os.path.join(tmp, "cost", "tight.json")
+    json.dump(dict(min_budget=32, coefficients={"0": [16.0, 1e-4, 0.0, 0.0], "4": [26.0, 1e-4, 4e-4, 0.0],
+                                                "8": [33.0, 1e-4, 4e-4, 0.0], "16": [47.0, 1e-4, 4e-4, 0.0]},
+                   fit_error={"0": 0, "4": 0, "8": 0, "16": 0}), open(tight, "w"))
+    ctl = LiveController("online_alpha", tight)
+    d = os.path.join(live_root, MODEL, "code", "live_online_alpha", "seed0", "test")
+    used = fake_live_run(d, ctl, prompts_for("code", "test", 8, 4), np.random.default_rng(9), max_new=600)
+    pos = watch_logs.read_positions(d)
+    checks, _ = watch_logs.check(pos, json.load(open(os.path.join(d, "run_meta.json"))), d)
+    assert all(v["ok"] for v in checks.values()), {c: v for c, v in checks.items() if not v["ok"]}
+    spec_b = set(pos.loc[pos["k"] > 0, "b"].round(2))
+    switches = (pos.drop_duplicates(["request_id", "cycle"]).groupby("request_id")["k"]
+                .apply(lambda x: int((x.diff().fillna(0) != 0).sum())).sum())
+    assert len([k for k in used if k > 0]) >= 2 and 0 in used and len(spec_b) >= 2 and switches > 0, (used, spec_b)
+    print(f"  live online_alpha (tight costs): k {dict(sorted(used.items()))}, b {sorted(spec_b)}, "
+          f"{switches} k switches, checker PASS")
+    res = subprocess.run([sys.executable, "-m", "engine.compare_live", "--live", live_root, "--sim", sim_out,
+                          "--results", root, "--out", os.path.join(tmp, "live_fig")], cwd=REPO,
+                         capture_output=True, text=True)
+    if res.returncode:
+        raise AssertionError(f"compare_live failed:\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
+    assert os.path.exists(os.path.join(tmp, "live_fig", "live_vs_sim.csv"))
+    print("  compare_live table written")
 
 
 def test_resume():

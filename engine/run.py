@@ -40,8 +40,8 @@ def parse_args(argv=None):
     ap.add_argument("--split", required=True)
     ap.add_argument("--prompts", required=True, help="data/<workload>_<split>.jsonl")
     ap.add_argument("--policy", default=None, help="vanilla or fixed_k<k>_b<pct>; must match --k/--b")
-    ap.add_argument("--k", type=int, required=True, help="draft length; 0 = vanilla")
-    ap.add_argument("--b", type=float, required=True, help="KV budget as a fraction (0.05) or percent (5)")
+    ap.add_argument("--k", type=int, default=None, help="draft length; 0 = vanilla (not used with --live)")
+    ap.add_argument("--b", type=float, default=None, help="KV budget as a fraction (0.05) or percent (5)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--batch_size", type=int, default=16)
     ap.add_argument("--max_new_tokens", type=int, default=16384)
@@ -60,7 +60,36 @@ def parse_args(argv=None):
                     help="untimed warm-up: the first batch for this many tokens before timing (0 = off)")
     ap.add_argument("--mem_fraction", type=float, default=0.92)
     ap.add_argument("--no_cuda_graph", action="store_true")
+    # live adaptive mode (engine/live.py)
+    ap.add_argument("--live", choices=("coverspec", "online_alpha", "draft_only"), default=None,
+                    help="choose (k, b) every cycle with this policy instead of running one fixed config")
+    ap.add_argument("--cost", default=None, help="cost model from engine/live_cost.py (default cost/<model>.json)")
+    ap.add_argument("--predictor", default=None, help="predictor export (default predictors/<model>/full.npz)")
+    ap.add_argument("--live_k", type=int, nargs="+", default=[4, 8, 16], help="draft lengths the policy may pick")
+    ap.add_argument("--live_b", type=float, nargs="+", default=[0.02, 0.05, 0.10], help="budgets it may pick")
+    ap.add_argument("--no_k0", action="store_true", help="do not allow turning speculation off")
     args = ap.parse_args(argv)
+    args.model_id = args.model_id or f"Qwen/{args.model}"
+    if args.max_new_tokens < 2:
+        ap.error("--max_new_tokens must be at least 2")
+    if args.live:
+        from engine.live import policy_label
+        if args.schedule != "lockstep" or args.cycle0 != "prefill":
+            ap.error("--live runs with --schedule lockstep --cycle0 prefill")
+        if not set(args.live_k) <= {4, 8, 16} or not set(round(b, 2) for b in args.live_b) <= {0.02, 0.05, 0.1}:
+            ap.error("--live_k must be from 4 8 16 and --live_b from 0.02 0.05 0.10")
+        if os.path.normpath(args.out).split(os.sep)[0] == "results":
+            ap.error("write live runs outside results/ (e.g. results_live/...): the simulator reads every run "
+                     "under results/ as a fixed configuration")
+        args.cost = args.cost or os.path.join("cost", f"{args.model}.json")
+        args.predictor = args.predictor or os.path.join("predictors", args.model, "full.npz")
+        expected = policy_label(args.live, args.live_k, args.live_b, not args.no_k0)
+        if args.policy and args.policy != expected:
+            ap.error(f"--policy {args.policy} does not match the live settings (expected {expected})")
+        args.policy, args.k, args.b = expected, None, None
+        return args
+    if args.k is None or args.b is None:
+        ap.error("--k and --b are required (or use --live)")
     if args.b > 1:
         args.b = args.b / 100.0
     args.b = round(args.b, 4)
@@ -72,9 +101,6 @@ def parse_args(argv=None):
     if args.policy and args.policy != expected:
         ap.error(f"--policy {args.policy} does not match --k {args.k} --b {args.b} (expected {expected})")
     args.policy = expected
-    args.model_id = args.model_id or f"Qwen/{args.model}"
-    if args.max_new_tokens < 2:
-        ap.error("--max_new_tokens must be at least 2")
     return args
 
 
@@ -107,18 +133,24 @@ def main(argv=None):
             r["token_ids"] = tok(r["prompt"], add_special_tokens=False)["input_ids"]
     max_prompt = max(len(r["token_ids"]) for rows in batches.values() for r in rows)
     max_context = max_prompt + args.max_new_tokens
-    capacity = max(sum(len(r["token_ids"]) + args.max_new_tokens + args.k + 10 for r in rows)
+    k_build = max(args.live_k) if args.live else args.k
+    capacity = max(sum(len(r["token_ids"]) + args.max_new_tokens + k_build + 10 for r in rows)
                    for rows in batches.values())
 
     from engine.spec_engine import Engine, gpu_label
     from engine.recorder import RunWriter
 
+    live = None
+    if args.live:
+        from engine.live import LiveController
+        live = LiveController(args.live, args.cost, args.predictor, draft_lengths=args.live_k,
+                              budgets=args.live_b, allow_k0=not args.no_k0)
     t_load = time.perf_counter()
-    eng = Engine(args.model_id, args.k, args.b, max_batch=args.batch_size, max_context=max_context,
+    eng = Engine(args.model_id, args.k or 0, args.b or 0.0, max_batch=args.batch_size, max_context=max_context,
                  max_prompt=max_prompt, capacity_tokens=capacity, min_budget=args.min_budget,
                  temperature=args.temperature, schedule=args.schedule, cycle0=args.cycle0,
                  prefill_tokens=args.prefill_tokens, mem_fraction=args.mem_fraction,
-                 cuda_graph=not args.no_cuda_graph)
+                 cuda_graph=not args.no_cuda_graph, live=live)
     load_s = time.perf_counter() - t_load
     gpu = gpu_label()
     settings = dict(min_budget=args.min_budget, temperature=args.temperature, schedule=args.schedule,
@@ -126,6 +158,10 @@ def main(argv=None):
                     prefill_tokens=args.prefill_tokens, engine=ENGINE_VERSION, sparsespec_commit="5c9616c",
                     model_id=args.model_id, prompts_file=os.path.basename(args.prompts),
                     max_prompts=args.max_prompts)
+    if live is not None:
+        settings.update(live=True, live_policy=args.live, live_k=sorted(args.live_k),
+                        live_b=sorted(round(b, 2) for b in args.live_b), live_k0=not args.no_k0,
+                        cost_model=args.cost, predictor=args.predictor if live.predictor is not None else None)
 
     first_id, first_rows = next(iter(batches.items()))
     if args.warmup_tokens > 0:

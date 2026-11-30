@@ -28,6 +28,8 @@ CUDA graphs: SparseSpec captures one graph per token count, not per k; its fused
 serves drafting and verification. k only sets the score kernel's compiled stride, so each
 fixed-configuration run (one k per process) needs nothing extra.
 """
+import array
+import contextlib
 import logging
 import math
 import os
@@ -35,6 +37,7 @@ import sys
 import time
 from typing import Dict, List, Optional
 
+import numpy as np
 import torch
 import torch.nn as nn
 
@@ -79,7 +82,7 @@ from serve.utils import dtype_to_bytes, global_logging_config, setup_seed, wandb
 # time to the next cycle's cycle_time_ms. Keep its in-memory counters (log_data), drop the upload.
 wandb_logger.step = lambda *a, **k: None
 
-from engine.coverage import BUDGETS, coverage, prompt_scores, selection_sizes  # noqa: E402
+from engine.coverage import BUDGETS, budget_tokens, coverage, prompt_scores, selection_sizes  # noqa: E402
 from engine.lockstep import prefill_chunk, prefill_passes  # noqa: E402
 from engine.recorder import BatchRecorder, Outcome  # noqa: E402
 
@@ -159,6 +162,8 @@ class _Lockstep:
         self._iter_kind = None
         self._iter_reads = 0
         self._rows = None
+        self._log_only = 0.0          # seconds of logging-only work in this pass (live timing)
+        self._after_plain = False     # live: the last cycle was a k = 0 step
 
     # all requests of the batch at once, never refilled
     def admit_requests(self, pending_requests: List[Request]) -> None:
@@ -208,11 +213,29 @@ class _Lockstep:
         completed = update(*args)
         t_end = time.perf_counter()
         ms = (t_end - self._t_last) * 1000.0
+        self._log_only = 0.0
         completed = completed + self._after_update(before, completed, ms, *args)
-        torch.cuda.synchronize()          # logging work is not charged to the next pass
-        self._t_last = time.perf_counter()
-        self.logging_ms += (self._t_last - t_end) * 1000.0
+        torch.cuda.synchronize()
+        now = time.perf_counter()
+        if getattr(self.eng, "live", None) is not None:
+            # Live runs: the policy's own work (the coverage it reads, hidden-state projection, predictor,
+            # re-selection at a new budget) is part of the cost being measured, so it is charged to the
+            # next pass. Only logging-only work is excluded.
+            self._t_last = t_end + self._log_only
+            self.logging_ms += self._log_only * 1000.0
+        else:
+            self._t_last = now            # fixed runs: all of our logging work is excluded
+            self.logging_ms += (now - t_end) * 1000.0
         return completed
+
+    @contextlib.contextmanager
+    def _logging_only(self, applies=True):
+        """Time a block as logging-only (excluded from live cycle times) when `applies`."""
+        t = time.perf_counter()
+        yield
+        if applies:
+            torch.cuda.synchronize()
+            self._log_only += time.perf_counter() - t
 
     def _cap(self, request, emitted):
         """Enforce the max_new_tokens cap (the prefill token counts towards it)."""
@@ -279,6 +302,8 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
 
     def verify_outputs(self, request, output_token_ids, **kwargs):
         request.cs_out_len = len(output_token_ids)          # A + 1, before any EOS trimming
+        if hasattr(request, "cs_b"):                        # live: this request's own budget
+            kwargs = dict(kwargs, budget_ratio=request.cs_b)
         return super().verify_outputs(request, output_token_ids, **kwargs)
 
     def update_requests(self, token_indptr, gen_ids, gen_probs, input_metadata):
@@ -289,6 +314,8 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
         if self._iter_kind == S.VERIFY:
             return dict(reqs=reqs, len_before={id(r): r.len_token_ids for _, r in reqs},
                         verify_start=list(input_metadata["verify_kv_indptr"]))
+        if self._iter_kind == S.NORMAL:    # live k = 0 step: keep each request's sparse-cache pointer
+            return dict(reqs=reqs, stash={id(r): r.kv_cache_ptr for _, r in reqs})
         return dict(reqs=reqs)
 
     def _after_update(self, before, completed, ms, token_indptr, gen_ids, gen_probs, input_metadata):
@@ -301,10 +328,13 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
         self.rec.add_iteration(ms, self._iter_reads)
         if self._iter_kind == S.DRAFT:
             return extra
+        if self._iter_kind == S.NORMAL:
+            return self._after_plain_step(before, completed, token_indptr, extra)
         # ---- verification: close the cycle
         k = self.spec_stride
+        live = self.eng.live
         done = {id(r) for r in completed}
-        outcomes, cov_jobs = {}, []
+        outcomes, cov_jobs, members, survivors = {}, [], [], []
         for idx, r in before["reqs"]:
             a = r.cs_out_len - 1
             base = before["len_before"][id(r)] - k          # tokens before this cycle's output
@@ -316,25 +346,138 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
                 self._retire_capped(r, extra)
                 finished = True
             o = Outcome(n_accepted=a, emitted=emitted, is_last=finished)
+            b_used = getattr(r, "cs_b", self.eng.b)
+            members.append((r, a, b_used, finished))
             if not finished:
                 ctx = self.rec.context_len(r.prompt_id)
                 ptr = r.kv_cache_ptr
                 n_hist, n_sel = selection_sizes(ptr.len_kv_cache, a + 2, self.eng.min_budget)
                 assert ptr.len_kv_cache == ctx + a + 1 and n_hist == ctx - 1, (ptr.len_kv_cache, ctx, a)
-                self.eng.check_selection(ptr, n_sel)
+                self.eng.check_selection(ptr, n_sel, b_used)
                 cov_jobs.append((r.prompt_id, before["verify_start"][idx], n_hist, n_sel))
                 if self.rec.next_needs_hidden(r.prompt_id):
                     o.next_hidden = self._hidden_row(token_indptr[idx] + a)
+                survivors.append((idx, r, a))
             outcomes[r.prompt_id] = o
         if cov_jobs:
-            dump = input_metadata["dump_logits"]           # (layers, kv_heads, MAX_TOTAL_VERIFY_KV_LEN)
-            rows = dump.shape[0] * dump.shape[1]
-            hists = [dump[:, :, s:s + n].reshape(rows, n) for _, s, n, _ in cov_jobs]
-            cov, _ = coverage(hists, [j[3] for j in cov_jobs])
-            for (pid, _, _, _), c in zip(cov_jobs, cov.tolist()):
-                outcomes[pid].next_coverage = c
-        self.rec.end_cycle(outcomes)
+            with self._logging_only(live is None or not live.uses_coverage):
+                dump = input_metadata["dump_logits"]       # (layers, kv_heads, MAX_TOTAL_VERIFY_KV_LEN)
+                rows = dump.shape[0] * dump.shape[1]
+                hists = [dump[:, :, s:s + n].reshape(rows, n) for _, s, n, _ in cov_jobs]
+                cov, _ = coverage(hists, [j[3] for j in cov_jobs])
+                for (pid, _, _, _), c in zip(cov_jobs, cov.tolist()):
+                    outcomes[pid].next_coverage = c
+        with self._logging_only():
+            self.rec.end_cycle(outcomes)
+        if live is not None:
+            self._live_next(k, members, survivors, outcomes, input_metadata)
         return extra
+
+    # ---------------------------------------------------------------- live adaptive mode
+    def _after_plain_step(self, before, completed, token_indptr, extra):
+        """Live k = 0 step: requests decoded one token with full attention (SparseSpec's NORMAL path).
+        SparseSpec then turns a NORMAL request into a fresh drafting pointer with a cold-start
+        (full-cache) selection; we put the request's previous pointer back instead, so its last
+        PillarAttn ranking survives until speculation resumes."""
+        live = self.eng.live
+        done = {id(r) for r in completed}
+        outcomes, members, survivors = {}, [], []
+        for idx, r in before["reqs"]:
+            emitted, capped = self._cap(r, 1)
+            finished = id(r) in done
+            if capped:
+                self._retire_capped(r, extra)
+                finished = True
+            if not finished:
+                new, old = r.kv_cache_ptr, before["stash"][id(r)]
+                if new is not old:
+                    old.indices = new.indices
+                    new.indices = array.array("i")     # the discarded pointer must not free the pages
+                    r.kv_cache_ptr = old
+                survivors.append((idx, r, None))
+            o = Outcome(n_accepted=None, emitted=emitted, is_last=finished,
+                        next_coverage=live.coverage_of(r.prompt_id))
+            if not finished and self.rec.next_needs_hidden(r.prompt_id):
+                o.next_hidden = self._hidden_row(token_indptr[idx + 1] - 1)
+            outcomes[r.prompt_id] = o
+            members.append((r, None, 0.0, finished))
+        before["stash"].clear()
+        with self._logging_only():
+            self.rec.end_cycle(outcomes)
+        self._live_next(0, members, survivors, outcomes, None)
+        return extra
+
+    def _live_next(self, k_done, members, survivors, outcomes, input_metadata):
+        """After a cycle: update the policy, choose the next cycle's k and budgets, and apply them."""
+        live = self.eng.live
+        for r, a, b, finished in members:
+            live.observe(r.prompt_id, k_done, b, a)
+            if finished:
+                live.finish(r.prompt_id)
+        if not survivors:
+            return
+        fresh = [(r, outcomes[r.prompt_id].next_hidden) for _, r, _ in survivors
+                 if outcomes[r.prompt_id].next_hidden is not None]
+        projected = dict(zip([id(r) for r, _ in fresh], live.project([h for _, h in fresh]))) \
+            if live.uses_hidden else {}
+        for _, r, _ in survivors:
+            pid = r.prompt_id
+            cov = outcomes[pid].next_coverage if k_done else None
+            live.update(pid, self.rec.context_len(pid), cov, projected.get(id(r)))
+        k_next, budgets = live.decide([r.prompt_id for _, r, _ in survivors])
+        self._apply_plan(k_next, budgets, survivors, input_metadata)
+
+    def _apply_plan(self, k_next, budgets, survivors, input_metadata):
+        reselect = []
+        for idx, r, a in survivors:
+            b_new = budgets[r.prompt_id] if k_next else r.cs_b
+            if k_next and input_metadata is not None and b_new != r.cs_b:
+                reselect.append((idx, r, a, b_new))        # fresh scores: re-rank at the new budget
+            elif k_next and self._after_plain:
+                self._cap_recent(r.kv_cache_ptr, b_new)    # resuming after k = 0 steps
+            r.cs_b = b_new
+        if reselect:
+            self._reselect(reselect, input_metadata)
+        if k_next:
+            self.spec_stride = k_next                     # lockstep: the whole batch drafts k_next
+        else:
+            for _, r, _ in survivors:
+                r.status = S.NORMAL                        # next pass: one full-attention token each
+        self._after_plain = k_next == 0
+        self.rec.set_cycle(k_next, {r.prompt_id: (r.cs_b if k_next else 0.0) for _, r, _ in survivors})
+
+    def _cap_recent(self, ptr, b):
+        """After k = 0 steps there are no fresh scores: draft from the last ranking plus the most recent
+        tokens, keeping the total within the new budget (the next verification re-ranks properly)."""
+        budget = budget_tokens(b, ptr.len_kv_cache, self.eng.min_budget)
+        sel = ptr.len_selected_indices_gpu
+        keep_recent = max(2, budget - sel)
+        if ptr.len_loading_indices - sel > keep_recent:
+            ptr.len_loading_indices = min(sel + keep_recent, len(ptr.indices))
+
+    def _reselect(self, items, input_metadata):
+        """Redo PillarAttn's top-k for requests whose budget changed, on the scores of the verification
+        that just ran. Mirrors PillarCachePtr.dispatch_update_selected_indices, sized to these requests
+        only (that function assumes every verifying request is included)."""
+        metas = []
+        for idx, r, a, b in items:
+            m = r.kv_cache_ptr.get_select_metadata(num_accepted_tokens=a + 1, budget_ratio=b,
+                                                   num_min_budget=self.eng.min_budget)
+            metas.append((idx, m))
+        verify_kv_indptr = input_metadata["verify_kv_indptr"]
+        all_kv_indptr_cpu = self.spec_cache_args["all_kv_indptr_cpu"]
+        dev = self.kv_pool.device
+        as_t = lambda xs, dt: torch.tensor(np.asarray(xs, dtype=dt), device=dev)   # noqa: E731
+        n = len(metas)
+        ks = as_t([m["num_selected_tokens"] for _, m in metas], np.int32)
+        _, out_idx = self.kv_pool.wrappers[1].run(
+            in_val=input_metadata["dump_logits"], in_idx=self.spec_cache_args["all_kv_indices_gpu"],
+            in_val_start_pos=as_t([verify_kv_indptr[i] for i, _ in metas], np.int32),
+            in_idx_start_pos=as_t([all_kv_indptr_cpu[i] for i, _ in metas], np.int32),
+            in_lens=as_t([m["num_effective_kv_len"] for _, m in metas], np.int32), ks=ks, num_requests=n)
+        grid = (PillarCachePtr.NUM_LAYERS * PillarCachePtr.NUM_KV_HEADS, n, 1)
+        PillarCachePtr.update_selected_indices_kernel[grid](
+            out_idx, ks, as_t([m["ptr"] for _, m in metas], np.int64), PillarCachePtr.MAX_LEN_SELECTED_KV_CACHE)
 
     def _finish_prefill(self, reqs, completed, extra):
         eng = self.eng
@@ -348,7 +491,7 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
         for i, r in survivors:
             r.__dict__.pop("prefill_chunk", None)
         hiddens = {i: self._hidden_row(self._rows[i]) for i, _ in survivors}
-        coverages = {}
+        coverages, selection = {}, {}
         if eng.need_prompt_scores and survivors:
             layers = sorted(PromptQCapture.q)
             hists, sizes, want, idx_tensors = [], [], [], []
@@ -359,12 +502,16 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
                 s = prompt_scores([PromptQCapture.q[l][i] for l in layers], keys, eng.sm_scale)
                 n_hist, n_sel = selection_sizes(ptr.len_kv_cache, 1, eng.min_budget)
                 hists.append(s[:, :n_hist]); sizes.append(n_sel); idx_tensors.append(ids)
-                want.append(n_sel[eng.b_index] if eng.cycle0 == "prefill" else 0)
-            cov, index = coverage(hists, sizes, want_index=want)
-            for (i, r), c, top, ids, w in zip(survivors, cov.tolist(), index, idx_tensors, want):
+                # live: rank for the largest budget; smaller budgets take a prefix (top-k is sorted)
+                b_idx = len(BUDGETS) - 1 if eng.live is not None else eng.b_index
+                want.append(n_sel[b_idx] if eng.cycle0 == "prefill" else 0)
+            with self._logging_only(eng.live is None or not eng.live.uses_coverage):
+                cov, index = coverage(hists, sizes, want_index=want)
+            for (i, r), c, top, ids, w, ns in zip(survivors, cov.tolist(), index, idx_tensors, want, sizes):
                 coverages[i] = c
-                if eng.cycle0 == "prefill":
+                if eng.cycle0 == "prefill" and eng.live is None:
                     self._set_initial_selection(r.kv_cache_ptr, top, ids, w)
+                selection[i] = (top, ids, ns)
             PromptQCapture.q = {}
         for i, r in survivors:
             emitted, capped = self._cap(r, 0)
@@ -372,6 +519,24 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
                 self._retire_capped(r, extra)
         survivors = [(i, r) for i, r in survivors if r in self.active_requests]
         self._start_requests(survivors, coverages, hiddens)
+        if eng.live is not None and survivors:
+            self._live_cycle0(survivors, coverages, hiddens, selection)
+
+    def _live_cycle0(self, survivors, coverages, hiddens, selection):
+        """Choose cycle 0's configuration from the prompt's coverage and hidden state, then build each
+        request's first sparse set at its chosen budget (k = 0 keeps a 10% set for when it resumes)."""
+        live = self.eng.live
+        projected = live.project([hiddens[i] for i, _ in survivors]) if live.uses_hidden else [None] * len(survivors)
+        for (i, r), h in zip(survivors, projected):
+            live.start(r.prompt_id, r.len_kv_cache, coverages[i], h)
+        k0, budgets = live.decide([r.prompt_id for _, r in survivors])
+        for i, r in survivors:
+            r.cs_b = budgets[r.prompt_id] if k0 else max(live.budgets)
+            top, ids, n_sel = selection[i]
+            n = n_sel[BUDGETS.index(r.cs_b)]
+            self._set_initial_selection(r.kv_cache_ptr, None if top is None else top[:, :n], ids, n)
+        self._after_plain = False
+        self._apply_plan(k0, budgets, [(i, r, None) for i, r in survivors], None)
 
     def _set_initial_selection(self, ptr, top, ids, n):
         """Cycle 0 drafts from the prompt's own ranking instead of the full cache."""
@@ -441,10 +606,15 @@ class Engine:
     def __init__(self, model_id: str, k: int, b: float, *, max_batch: int, max_context: int,
                  max_prompt: int, capacity_tokens: int, min_budget: int = 32, temperature: float = 0.65,
                  schedule: str = "lockstep", cycle0: str = "prefill", prefill_tokens: int = 2048,
-                 mem_fraction: float = 0.92, cuda_graph: bool = True, dtype=torch.float16):
+                 mem_fraction: float = 0.92, cuda_graph: bool = True, dtype=torch.float16, live=None):
         if not logging.getLogger().hasHandlers():
             global_logging_config()
         assert schedule in ("lockstep", "stock") and cycle0 in ("prefill", "full")
+        self.live = live
+        if live is not None:
+            # one build serves every choice: kernels and buffers for the largest k and budget
+            assert schedule == "lockstep" and cycle0 == "prefill", "live mode runs lockstep with cycle0=prefill"
+            k, b = max(live.draft_lengths), max(BUDGETS)
         self.k, self.b, self.min_budget = int(k), float(b), int(min_budget)
         self.schedule, self.cycle0, self.prefill_tokens = schedule, cycle0, int(prefill_tokens)
         self.need_prompt_scores = self.k > 0 and schedule == "lockstep"
@@ -533,10 +703,11 @@ class Engine:
         self._selection_checked = False
 
     # sanity check that our coverage describes exactly the set SparseSpec will draft from
-    def check_selection(self, ptr, n_sel):
-        if ptr.len_selected_indices_gpu != n_sel[self.b_index]:
+    def check_selection(self, ptr, n_sel, b=None):
+        want = n_sel[BUDGETS.index(round(self.b if b is None else b, 2))]
+        if ptr.len_selected_indices_gpu != want:
             raise RuntimeError(f"coverage/selection mismatch: SparseSpec selected {ptr.len_selected_indices_gpu} "
-                               f"positions, coverage assumes {n_sel[self.b_index]}")
+                               f"positions, coverage assumes {want}")
 
     def tokenize(self, prompt: str) -> List[int]:
         return self.tokenizer(prompt, add_special_tokens=False)["input_ids"]
@@ -554,6 +725,9 @@ class Engine:
             reqs.append(r)
         rec = BatchRecorder(batch_id, self.k, self.b)
         sch = self.scheduler
+        if self.live is not None:
+            self.live.reset()                  # fresh policy state per batch (also after the warm-up)
+            rec.k, rec.b = 0, 0.0              # every cycle's k and b come from set_cycle
         if self.schedule == "lockstep":
             sch.begin_batch(self, rec, max_new)
         torch.cuda.synchronize()

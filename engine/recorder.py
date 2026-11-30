@@ -39,6 +39,7 @@ class BatchRecorder:
         self.hs_rid, self.hs_cycle, self.hs = [], [], []
         self._ms, self._reads, self._iters = 0.0, 0, 0
         self.cycles = 0
+        self._cycle_k, self._cycle_b = None, {}     # live runs: k and per-request b of this cycle
 
     # ------------------------------------------------------------ requests
     def start(self, request_id: str, context_len: int, coverage=NAN3, hidden=None):
@@ -62,6 +63,11 @@ class BatchRecorder:
         return (self.state[request_id]["cycle"] + 1) % self.hs_every == 0
 
     # ------------------------------------------------------------ cycles
+    def set_cycle(self, k: int, budgets: Optional[Dict[str, float]] = None):
+        """Live runs: the configuration of the coming cycle (k for the batch, b per request).
+        Fixed runs never call this and use the recorder's own k and b."""
+        self._cycle_k, self._cycle_b = int(k), dict(budgets or {})
+
     def add_iteration(self, ms: float, tokens_read: int):
         """One forward pass of the current cycle (k drafts + 1 verify, or 1 plain step)."""
         self._ms += float(ms)
@@ -72,31 +78,32 @@ class BatchRecorder:
         if set(outcomes) != set(self.state):
             raise ValueError(f"end_cycle needs exactly the running requests: "
                              f"missing {set(self.state) - set(outcomes)}, extra {set(outcomes) - set(self.state)}")
-        expected_iters = 1 if self.k == 0 else self.k + 1
+        k = self.k if self._cycle_k is None else self._cycle_k
+        expected_iters = 1 if k == 0 else k + 1
         if self._iters != expected_iters:
             raise ValueError(f"cycle had {self._iters} forward passes, expected {expected_iters} (lockstep broken?)")
         batch_size, ms, reads = len(outcomes), self._ms, self._reads
-        b = self.b if self.k else 0.0
         for rid, o in outcomes.items():
             s = self.state[rid]
-            if self.k == 0:
+            b = 0.0 if k == 0 else float(self._cycle_b.get(rid, self.b))
+            if k == 0:
                 if o.n_accepted not in (None, 0):
                     raise ValueError("k = 0 cycles have no drafted tokens")
                 rows = [(0, -1)]
                 max_emit = 1
             else:
                 a = int(o.n_accepted)
-                if not 0 <= a <= self.k:
-                    raise ValueError(f"{rid}: accepted {a} outside 0..{self.k}")
-                rows = [(j, 1) for j in range(1, a + 1)] + ([(a + 1, 0)] if a < self.k else [])
+                if not 0 <= a <= k:
+                    raise ValueError(f"{rid}: accepted {a} outside 0..{k}")
+                rows = [(j, 1) for j in range(1, a + 1)] + ([(a + 1, 0)] if a < k else [])
                 max_emit = a + 1
             if not (1 <= o.emitted <= max_emit) or (o.emitted != max_emit and not o.is_last):
                 raise ValueError(f"{rid}: emitted {o.emitted} with max {max_emit}, is_last={o.is_last}")
-            cov = (math.nan,) * 3 if self.k == 0 else s["coverage"]
+            cov = (math.nan,) * 3 if k == 0 else s["coverage"]
             for position, accepted in rows:
                 c = self.cols
                 c["request_id"].append(rid); c["cycle"].append(s["cycle"])
-                c["k"].append(self.k); c["b"].append(b)
+                c["k"].append(k); c["b"].append(b)
                 c["position"].append(position); c["accepted"].append(accepted)
                 c["cov_2"].append(cov[0]); c["cov_5"].append(cov[1]); c["cov_10"].append(cov[2])
                 c["context_len"].append(s["context_len"]); c["batch_size"].append(batch_size)
@@ -114,6 +121,7 @@ class BatchRecorder:
                     raise ValueError(f"{rid}: hidden state required for cycle {s['cycle']}")
                 self._add_hidden(rid, s["cycle"], o.next_hidden)
         self._ms, self._reads, self._iters = 0.0, 0, 0
+        self._cycle_k, self._cycle_b = None, {}
         self.cycles += 1
 
     # ------------------------------------------------------------ output

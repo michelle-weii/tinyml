@@ -13,6 +13,7 @@ fixed-configuration settings. Writes exactly the format in `LOG_FORMAT.md`.
 | Hidden state every 4th cycle | `spec_engine.py` (`HiddenTap`) | used by `run.py` |
 | Time the predictor's MLP next to a step | `time_predictor.py` | see below |
 | Tests that need no GPU | `tests/test_cpu.py` | `python -m engine.tests.test_cpu` |
+| Live adaptive (k, b) every cycle (stretch goal) | `live.py`, `live_cost.py`, `compare_live.py` | see [LIVE.md](LIVE.md) |
 
 ## Running one configuration
 
