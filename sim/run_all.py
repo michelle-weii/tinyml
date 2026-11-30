@@ -62,7 +62,7 @@ def main():
     parser.add_argument("--predictors", default="predictors", help="dir with <model>/<variant>.npz")
     parser.add_argument("--cost-table", default=None, help="Person 2's cost table CSV")
     parser.add_argument("--best-fixed", default=None, help="JSON from sim.best_fixed")
-    parser.add_argument("--min-budget", type=int, default=128, help="SparseSpec num_min_budget (0 for synthetic logs)")
+    parser.add_argument("--min-budget", type=int, default=32, help="engine num_min_budget: 32 (run_meta.json min_budget); 0 for synthetic logs")
     args = parser.parse_args()
 
     os.makedirs(args.out, exist_ok=True)

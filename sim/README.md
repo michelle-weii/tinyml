@@ -38,7 +38,8 @@ Synthetic test (both models, 32 prompts per split, ~3.5 min):
 cd analysis && python make_synthetic_logs.py --out ../synth --models both --prompts 32 && cd ..
 python -m sim.run_all --results synth/results --out synth/figures_sim --predictors synth/predictors --min-budget 0
 ```
-`--min-budget 0` because synthetic logs have no 128-token budget floor; real runs use the default 128.
+`--min-budget 0` because synthetic logs have no budget floor; real runs use the default 32
+(the engine's `--min_budget`, recorded as `min_budget` in each run's `run_meta.json`).
 
 ## For Person 4: checkpoint selection
 
@@ -59,7 +60,8 @@ don't matter). **Include k = 0 rows**: every adaptive policy can turn speculatio
 ## How the simulator works (for the system section)
 
 - **Lockstep batches.** Each cycle the policy picks one k for the whole batch and a budget per
-  request (log rule 4: one CUDA graph per k; b only changes which indices are read).
+  request (log rule 4: batch-mates draft and verify in the same forward passes, so they share k;
+  b only changes which indices are read).
   So the interface is `choose(state) -> Decision(k, {request_id: b})`.
 - **Outcomes.** "What would (k, b) accept here?" = that config's logged run of the same prompt,
   at the latest cycle whose context length ≤ the simulated one. If that config is missing, the

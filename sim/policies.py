@@ -1,7 +1,7 @@
 """Policies: each cycle, pick one draft length k for the batch and a budget b per request.
 
-k is per batch because batch-mates run in lockstep with one CUDA graph per k (log-format
-rule 4); b is per request because it only changes which KV indices are read. The engine
+k is per batch because batch-mates run in lockstep, drafting and verifying in the same
+forward passes (log-format rule 4); b is per request because it only changes which KV indices are read. The engine
 and the simulator call the same `choose(state)`.
 """
 
@@ -146,11 +146,12 @@ class CoverSpecPolicy(ScoredPolicy):
         self.predictor = predictor
         self.prompt_only = getattr(predictor, "variant", "") == "prompt_only"
         self.missing_hidden = 0
-        self._cache_key, self._cache = None, None
+        # Cache one predictor call per cycle. Keep the state object itself, not id(state):
+        # Python reuses ids of freed objects, which served stale predictions to later cycles.
+        self._cache_state, self._cache = None, None
 
     def _probabilities(self, state: BatchState) -> np.ndarray:
-        key = id(state)
-        if key != self._cache_key:
+        if state is not self._cache_state:
             if self.prompt_only:
                 hidden = [r.prompt_hidden for r in state.requests]
                 coverage = np.stack([r.prompt_coverage for r in state.requests])
@@ -162,7 +163,7 @@ class CoverSpecPolicy(ScoredPolicy):
             self.missing_hidden += sum(h is None for h in hidden)
             width = next((len(h) for h in hidden if h is not None), 256)
             hidden = np.stack([np.zeros(width, np.float32) if h is None else h for h in hidden])
-            self._cache_key, self._cache = key, self.predictor.predict(hidden, coverage, alpha)
+            self._cache_state, self._cache = state, self.predictor.predict(hidden, coverage, alpha)
         return self._cache
 
     def expected_tokens(self, state: BatchState, k: int) -> np.ndarray:

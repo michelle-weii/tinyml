@@ -51,7 +51,7 @@ class CostModel:
         return cls.fit(table[["k", "tokens_read", "verify_tokens", "batch_size", "cycle_ms"]], min_budget)
 
     def budget_tokens(self, budget: float, context_len: int) -> int:
-        # SparseSpec never drafts with fewer than num_min_budget tokens (128 by default).
+        # SparseSpec never drafts with fewer than num_min_budget tokens (32 in our engine; SparseSpec's own default is 128).
         return min(context_len, max(self.min_budget, math.ceil(budget * context_len)))
 
     def tokens_read(self, k: int, budgets: Sequence[float], contexts: Sequence[int]) -> int:

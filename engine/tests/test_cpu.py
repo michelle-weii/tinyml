@@ -169,11 +169,9 @@ def test_tools_accept_logs(quick):
                         "--model", MODEL, "--out", preds, "--smoke"], cwd=REPO, check=True,
                        stdout=subprocess.DEVNULL)
         out = os.path.join(tmp, "figures")
-        # No --predictors: sim/policies.py's CoverSpecPolicy caches by id(state), which Python
-        # reuses, so with predictors it can crash (or silently reuse stale predictions).
-        # Reported to Person 5; add the predictors back once that is fixed.
         res = subprocess.run([sys.executable, "-m", "sim.run_all", "--results", root, "--out", out,
-                              "--split", "test", "--min-budget", "32"], cwd=REPO, capture_output=True, text=True)
+                              "--split", "test", "--predictors", os.path.join(tmp, "predictors"),
+                              "--min-budget", "32"], cwd=REPO, capture_output=True, text=True)
         if res.returncode:
             raise AssertionError(f"sim.run_all failed:\n{res.stdout[-3000:]}\n{res.stderr[-3000:]}")
         assert os.path.exists(os.path.join(out, "summary.csv"))
