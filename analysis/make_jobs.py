@@ -70,6 +70,10 @@ def main():
     if not files:
         raise SystemExit(f"no data files for {args.kind} in {args.data}")
     smoke = args.kind == "smoke"
+    if smoke and args.results == "results":
+        # smoke runs math/dev with 5 prompts; in results/ its DONE files would make the real
+        # math/dev logging jobs skip themselves
+        args.results = "results_smoke"
     configs = [c for c in CONFIGS if args.kind == "test_sweep" or c[0] > 0]
 
     jobs = []

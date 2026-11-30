@@ -1,0 +1,21 @@
+#!/bin/bash
+#SBATCH --job-name={job_name}
+#SBATCH --partition=long,standard
+#SBATCH --gres=gpu:a6000:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=6:00:00
+#SBATCH --requeue
+#SBATCH --open-mode=append
+#SBATCH --output=/data/cl/u/mjwei/tinyml/jobs/logs/%x.out
+# Filled in by analysis/make_jobs.py (Python str.format: no bash braces here).
+# Resumable: engine.run skips finished batches in {out}/parts/; requeue/resubmit is safe.
+set -eo pipefail
+cd /data/cl/u/mjwei/tinyml
+source engine/env.sh
+echo "host $(hostname)  arch $CUDA_ARCH  job $SLURM_JOB_ID  restart $SLURM_RESTART_COUNT"
+python -m engine.run --model {model} --model_id {model_id} --gpu {gpu} --workload {workload} \
+    --split {split} --prompts {prompts} --policy {policy} --k {k} --b {b} --seed {seed} \
+    --batch_size {batch_size} --max_new_tokens {max_new_tokens} --max_prompts {max_prompts} --out {out}
+# shrink hidden states to 256-d before anyone syncs them (no-op if already reduced)
+if [ -f {out}/hidden.npz ]; then python -m predictor.reduce_hidden {out}/hidden.npz; fi

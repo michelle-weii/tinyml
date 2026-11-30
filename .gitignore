@@ -2,3 +2,17 @@ synth/
 __pycache__/
 selftest/
 engine/.raft_built
+jobs/logs/
+results_smoke/
+results_prewarm/
+selftest/
+# Big run data stays on /data (42 GB); commit only per-run summaries + metadata
+results/**
+!results/**/
+!results/**/summary.json
+!results/**/run_meta.json
+processed/*
+!processed/STATUS.md
+!processed/reports/
+figures/sim_*/
+jobs/watchdog_state.json
