@@ -1,0 +1,47 @@
+diff --git a/flashinfer/jit/core.py b/flashinfer/jit/core.py
+index 45ed684..63206b7 100644
+--- a/flashinfer/jit/core.py
++++ b/flashinfer/jit/core.py
+@@ -144,6 +144,14 @@ class JitSpec:
+         if self.is_aot:
+             return self.load(self.aot_path, class_name)
+ 
++        # CoverSpec: on a shared NFS cache, many jobs running ninja at once corrupt the
++        # directory-wide .ninja_log/.ninja_deps, ninja then "rebuilds" finished modules and
++        # rewrites .so files other processes have mapped (SIGBUS, stale file handles).
++        # With FLASHINFER_JIT_SKIP_EXISTING=1 an existing .so is loaded without ninja.
++        so_path = self.jit_library_path
++        if os.environ.get("FLASHINFER_JIT_SKIP_EXISTING", "0") == "1" and so_path.exists():
++            return self.load(so_path, class_name)
++
+         # Guard both build and load with the same lock to avoid race condition
+         # where another process is building the library and removes the .so file.
+         with FileLock(self.lock_path, thread_local=False):
+diff --git a/include/flashinfer/attention/scheduler.cuh b/include/flashinfer/attention/scheduler.cuh
+index 7b27bb5..0fd0fcf 100644
+--- a/include/flashinfer/attention/scheduler.cuh
++++ b/include/flashinfer/attention/scheduler.cuh
+@@ -22,6 +22,7 @@
+ #include <algorithm>
+ #include <cstddef>
+ #include <cstdint>
++#include <cstdlib>
+ #include <sstream>
+ #include <vector>
+ 
+@@ -1106,7 +1107,14 @@ inline cudaError_t TwoStageHolisticPlan(void* float_buffer, size_t float_workspa
+     num_sm *= 1;
+   } else {
+     // NOTE(Zihao): two cta per sm
+-    num_sm *= 2;
++    // CoverSpec: only if two CTAs' shared memory fits on one SM (A100/H100 yes; A6000's
++    // 100 KB no -> "too many blocks in cooperative launch"). FLASHINFER_CTAS_PER_SM overrides.
++    int smem_per_sm = 0;
++    FLASHINFER_CUDA_CALL(
++        cudaDeviceGetAttribute(&smem_per_sm, cudaDevAttrMaxSharedMemoryPerMultiprocessor, dev_id));
++    int ctas_per_sm = smem_per_sm >= 160 * 1024 ? 2 : 1;
++    if (const char* env = std::getenv("FLASHINFER_CTAS_PER_SM")) ctas_per_sm = std::atoi(env);
++    num_sm *= ctas_per_sm;
+   }
+ 
+   // step 0. determine the number of blocks in x and y dimensions

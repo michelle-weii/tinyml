@@ -42,6 +42,26 @@ SPARSESPEC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SparseSpe
 if SPARSESPEC not in sys.path:
     sys.path.insert(0, SPARSESPEC)
 
+# serve.distribute.tp -> communicator -> custom_all_reduce does `from vllm import _custom_ops`
+# at import time. We run tp_ranks=1 and don't install SparseSpec's vLLM fork, so give it a stub
+# whose meta_size() raises: SparseSpec then sets custom_ar = False, exactly its CPU/AMD path.
+try:
+    import vllm._custom_ops  # noqa: F401
+except Exception:
+    import types
+
+    def _no_custom_ar(*_a, **_k):
+        raise RuntimeError("vLLM custom all-reduce is not installed (single-GPU runs only)")
+
+    _vllm = types.ModuleType("vllm")
+    _ops = types.ModuleType("vllm._custom_ops")
+    # only what custom_all_reduce touches at import; no module __getattr__ (inspect/pydantic
+    # walk sys.modules and read __file__ etc., which a catch-all __getattr__ would hijack)
+    _ops.meta_size = _no_custom_ar
+    _vllm._custom_ops = _ops
+    sys.modules.setdefault("vllm", _vllm)
+    sys.modules.setdefault("vllm._custom_ops", _ops)
+
 from serve.distribute.tp import setup_tp_worker  # noqa: E402
 from serve.model.config import ModelArgs  # noqa: E402
 from serve.model.graph_model import CUDAGraphModelWrapper  # noqa: E402
@@ -52,7 +72,12 @@ from serve.request.request import Request  # noqa: E402
 from serve.sampling.rejection_sampler import RejectionSampler  # noqa: E402
 from serve.scheduler.scheduler import BaseScheduler  # noqa: E402
 from serve.scheduler.spec_scheduler import SpecScheduler  # noqa: E402
-from serve.utils import dtype_to_bytes, global_logging_config, setup_seed  # noqa: E402
+from serve.utils import dtype_to_bytes, global_logging_config, setup_seed, wandb_logger  # noqa: E402
+
+# SparseSpec's scheduler calls wandb_logger.step() after every forward pass, unguarded: once our
+# engine/wandb_log.py has opened a run, that would wandb.log() ~100K times per run and charge the
+# time to the next cycle's cycle_time_ms. Keep its in-memory counters (log_data), drop the upload.
+wandb_logger.step = lambda *a, **k: None
 
 from engine.coverage import BUDGETS, coverage, prompt_scores, selection_sizes  # noqa: E402
 from engine.lockstep import prefill_chunk, prefill_passes  # noqa: E402
@@ -219,6 +244,22 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
         self.active_requests.append(request)
         request.cur_spec_idx = 0          # lockstep: everyone drafts from step 0
         request.initial_idx = 0
+
+    def is_request_complete(self, request, check_idx=-1):
+        """Stock SpecScheduler scans the last k+1 tokens for EOS but `break`s as soon as the output is
+        shorter than the window, so an EOS within a request's first k+1 output tokens is missed;
+        the next cycle then finds it and trims tokens emitted in the *previous* cycle (negative
+        `emitted`). Same rule, but only the positions that exist are skipped."""
+        if request.status in (S.VERIFY, S.STALL):
+            if request.len_oracle_ctx is not None and request.len_kv_cache >= request.len_oracle_ctx:
+                return True
+            n_out = len(request.token_ids) - request.len_input
+            for i in range(min(self.spec_stride + 1, n_out), 0, -1):
+                if request.token_ids[-i] in self.eos_token_id:
+                    request.token_ids = request.token_ids[:-i]      # clear tokens after the EOS
+                    return True
+            return False
+        return super().is_request_complete(request, check_idx)
 
     def prepare_forward_inputs(self):
         assert not self.async_on, "lockstep runs with synchronous CPU (delayed verification off)"

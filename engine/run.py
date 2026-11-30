@@ -150,6 +150,8 @@ def main(argv=None):
     meta = dict(model=args.model, gpu=gpu, workload=args.workload, policy=args.policy, k=args.k, b=args.b,
                 seed=args.seed, split=args.split, batch_size=args.batch_size, **settings)
     writer = RunWriter(args.out, meta)
+    from engine import wandb_log
+    wandb_log.start(meta, args.out)
     for bid, rows in batches.items():
         if writer.has_batch(bid):
             print(f"batch {bid}: already logged, skipping")
@@ -157,10 +159,12 @@ def main(argv=None):
         res = eng.run_batch(bid, rows, args.max_new_tokens, seed=args.seed * 1_000_003 + bid)
         s = res["summary"]
         writer.write_batch(bid, res["recorder"], s)
+        wandb_log.log_batch(bid, s, res["recorder"])
         print(f"batch {bid}: {s['requests']} requests, {s['logged_tokens']} tokens, {s['cycles']} cycles, "
               f"{s['logged_tokens'] / (s['cycle_ms'] / 1000):.1f} tok/s (cycles), wall {s['wall_s']:.1f}s, "
               f"logging {s['logging_ms'] / 1000:.1f}s")
     n = writer.finish(dict(settings, model_load_s=load_s))
+    wandb_log.finish(args.out)
     print(f"done: {n} position rows -> {args.out}")
     return 0
 

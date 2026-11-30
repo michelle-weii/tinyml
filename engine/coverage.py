@@ -75,7 +75,7 @@ def coverage(hists: List[torch.Tensor], n_sel: Sequence[Sequence[int]],
     """
     R = len(hists)
     nb = len(n_sel[0]) if R else 0
-    cov = torch.ones(R, nb, device="cpu")     # explicit: the engine sets CUDA as default device
+    cov = torch.ones(R, nb, device="cpu", dtype=torch.float32)  # explicit: the engine sets CUDA/fp16 defaults
     index: List[Optional[torch.Tensor]] = [None] * R
     order = sorted(range(R), key=lambda r: hists[r].shape[1])
     i = 0
@@ -93,7 +93,7 @@ def coverage(hists: List[torch.Tensor], n_sel: Sequence[Sequence[int]],
         k_max = min(k_max, n_max)
         rows = hists[group[0]].shape[0]
         device = hists[group[0]].device
-        x = torch.full((len(group), rows, n_max), -1.0, device=device)
+        x = torch.full((len(group), rows, n_max), -1.0, device=device, dtype=torch.float32)
         for gi, r in enumerate(group):
             n = hists[r].shape[1]
             if n:
@@ -109,10 +109,10 @@ def coverage(hists: List[torch.Tensor], n_sel: Sequence[Sequence[int]],
             at = (m - 1).clamp_min(0)[:, None, :].expand(-1, rows, -1)
             sel = torch.gather(csum, 2, at) * (m > 0)[:, None, :]      # (G, rows, nb)
         else:
-            sel = torch.zeros(len(group), rows, nb, device=device)
+            sel = torch.zeros(len(group), rows, nb, device=device, dtype=torch.float32)
         ratio = torch.where(total > 0, sel / total.clamp_min(1e-30), torch.ones_like(sel))
         has_hist = torch.tensor([hists[r].shape[1] > 0 for r in group], device=device)[:, None]
-        result = torch.where(has_hist, ratio.clamp(0, 1).mean(1), torch.ones(len(group), nb, device=device))
+        result = torch.where(has_hist, ratio.clamp(0, 1).mean(1), torch.ones(len(group), nb, device=device, dtype=torch.float32))
         cov[torch.tensor(group, device="cpu")] = result.float().cpu()
         if want_index:
             for gi, r in enumerate(group):
