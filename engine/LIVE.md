@@ -41,6 +41,20 @@ Per (model, workload, split, policy): live tok/s, speedup over measured vanilla,
 speedup, the simulator's speedup for the same policy, how often each k was chosen, and mean output
 length. Commit `figures/live/live_vs_sim.csv` and the runs' `summary.json` / `run_meta.json` like before.
 
+Demo figure (per-cycle k chosen, tokens per cycle, coverage; picks the batch with the most switches):
+```sh
+python -m engine.demo_live results_live/Qwen3-1.7B/math/live_coverspec/seed0/test --out figures/live
+python -m engine.demo_live results_live/Qwen3-1.7B/chat/live_coverspec/seed0/test --out figures/live
+```
+
+## 4. Extra analyses (CPU, independent of the live runs; ~3 h)
+```sh
+sbatch jobs/extras.sbatch
+```
+Per-token latency (`figures/latency/`), the KV-read-cost what-if for coverage (`figures/whatif/`),
+robustness variants (`figures/robustness/`: no repetition loops, other reference runs), and Person 3's
+signal figures (`figures/analysis/`). Commit those folders.
+
 ## How it works (for the system section)
 - **k per cycle:** lockstep batches stay aligned, so the scheduler's draft length is simply set before
   each cycle. One build serves every k: kernels and buffers are sized for k = 16 (for Qwen3-8B this

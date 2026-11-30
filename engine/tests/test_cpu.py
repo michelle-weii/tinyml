@@ -241,6 +241,18 @@ def check_live(tmp, root, processed, preds, sim_out):
     assert len([k for k in used if k > 0]) >= 2 and 0 in used and len(spec_b) >= 2 and switches > 0, (used, spec_b)
     print(f"  live online_alpha (tight costs): k {dict(sorted(used.items()))}, b {sorted(spec_b)}, "
           f"{switches} k switches, checker PASS")
+    res = subprocess.run([sys.executable, "-m", "engine.demo_live", d, "--out", os.path.join(tmp, "demo")], cwd=REPO,
+                         capture_output=True, text=True)
+    assert res.returncode == 0 and any(f.endswith(".png") for f in os.listdir(os.path.join(tmp, "demo"))), res.stderr[-2000:]
+    print("  demo_live figure written")
+
+    # extra analyses: KV-cost what-if and robustness variants (small settings)
+    for cmd in (["sim.whatif_kv", "--scales", "1", "4"], ["sim.robustness"]):
+        res = subprocess.run([sys.executable, "-m", *cmd, "--results", root, "--predictors", os.path.dirname(preds),
+                              "--split", "test", "--out", os.path.join(tmp, cmd[0])], cwd=REPO,
+                             capture_output=True, text=True)
+        assert res.returncode == 0, (cmd, res.stdout[-1500:], res.stderr[-2000:])
+    print("  whatif_kv and robustness ran")
     res = subprocess.run([sys.executable, "-m", "engine.compare_live", "--live", live_root, "--sim", sim_out,
                           "--results", root, "--out", os.path.join(tmp, "live_fig")], cwd=REPO,
                          capture_output=True, text=True)
