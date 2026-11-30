@@ -58,6 +58,14 @@ fraction of oracle ([1.7B](figures/sim/fig_fraction_of_oracle_Qwen3-1.7B.png), [
 
 Details on each: [docs/RESULTS.md](docs/RESULTS.md#flags-for-the-team).
 
+## Changes to shared code (runner, 2026-11-30)
+- **Simulator (`sim/`):** fixed a pooling bug in `experiments.py`: batch ids restart per split, so AIME 2026
+  batches overwrote math test batches in `summary.csv`, `geomean.csv` and the bar charts (effect <= 0.01).
+  `figures.py` now also writes a PNG next to each PDF. The committed figures predate the fix; rerun
+  `sbatch jobs/sim_all.sbatch` to regenerate them (~30-45 min, CPU).
+- **Engine (`engine/`):** uv install, SparseSpec EOS fix, float32 coverage, A6000 and NFS kernel fixes,
+  W&B logging. List in [jobs/OVERNIGHT_NOTES.md](jobs/OVERNIGHT_NOTES.md).
+
 ## Repo map
 | | |
 |---|---|

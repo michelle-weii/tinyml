@@ -58,6 +58,7 @@ class FigureMaker:
     def _save(self, fig, name, table: pd.DataFrame):
         fig.tight_layout()
         fig.savefig(os.path.join(self.out, f"{name}.pdf"))
+        fig.savefig(os.path.join(self.out, f"{name}.png"), dpi=130)  # shown in the README
         plt.close(fig)
         table.to_csv(os.path.join(self.out, f"{name}.csv"), index=False)
         self.notes.append(f"wrote {name}")
