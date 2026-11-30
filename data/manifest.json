@@ -1,0 +1,73 @@
+{
+  "seed": 0,
+  "batch_size": 16,
+  "template": "tokenizer:Qwen/Qwen3-8B",
+  "thinking": {
+    "math": true,
+    "code": true,
+    "chat": false
+  },
+  "qwen3_cutoff": "2025-04-29",
+  "files": {
+    "chat_dev.jsonl": {
+      "n": 30,
+      "n_batches": 2,
+      "n_unseen": 0,
+      "sha256": "ebdceac589fbf97d"
+    },
+    "chat_test.jsonl": {
+      "n": 100,
+      "n_batches": 7,
+      "n_unseen": 0,
+      "sha256": "36dfe0b15ba84f0a"
+    },
+    "chat_train.jsonl": {
+      "n": 100,
+      "n_batches": 7,
+      "n_unseen": 0,
+      "sha256": "f5539932a3fc047f"
+    },
+    "code_dev.jsonl": {
+      "n": 30,
+      "n_batches": 2,
+      "n_unseen": 0,
+      "sha256": "c3649707d2b05053"
+    },
+    "code_test.jsonl": {
+      "n": 100,
+      "n_batches": 7,
+      "n_unseen": 0,
+      "sha256": "b0bc81d4a029d79e"
+    },
+    "code_train.jsonl": {
+      "n": 100,
+      "n_batches": 7,
+      "n_unseen": 0,
+      "sha256": "91f5f8fe60d22551"
+    },
+    "math_dev.jsonl": {
+      "n": 50,
+      "n_batches": 4,
+      "n_unseen": 0,
+      "sha256": "580f14ac1b91d27e"
+    },
+    "math_test.jsonl": {
+      "n": 160,
+      "n_batches": 10,
+      "n_unseen": 0,
+      "sha256": "863b87dda95193d0"
+    },
+    "math_test_unseen.jsonl": {
+      "n": 30,
+      "n_batches": 2,
+      "n_unseen": 30,
+      "sha256": "8d57e735ffd50269"
+    },
+    "math_train.jsonl": {
+      "n": 150,
+      "n_batches": 10,
+      "n_unseen": 0,
+      "sha256": "e28af33e9799cba3"
+    }
+  }
+}
