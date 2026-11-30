@@ -1,5 +1,10 @@
 # CoverSpec results: details (stages 1-4, 2026-11-30)
 
+> [!WARNING]
+> **CoverSpec results are simulated.** No live engine run of CoverSpec exists yet (see
+> [Why the engine can't switch yet](#why-the-engine-cant-switch-yet)). Fixed-config and vanilla numbers
+> are real runs; adaptive-policy numbers (CoverSpec, oracle, online α, ablations) are replayed from them.
+
 Short version: [README](../README.md). Engine fixes and the overnight log: [`jobs/OVERNIGHT_NOTES.md`](../jobs/OVERNIGHT_NOTES.md).
 
 Everything below is seed 0, batch size 16, Qwen3-1.7B on A6000 and Qwen3-8B on A100. 
@@ -47,6 +52,20 @@ cycle time from a cost model fitted to measured timings. Every policy generates 
 Check: replaying each fixed config reproduces its measured throughput within ~1-4%
 (`figures/sim/fig_predicted_vs_measured`).
 
+## Why the engine can't switch yet
+The engine passes one k and one b to SparseSpec at startup (`engine/spec_engine.py`, `spec_args`).
+What each part would take, from reading SparseSpec (estimates, not tried):
+
+| change | where it's fixed today | work |
+|---|---|---|
+| **b per cycle** | `budget_ratio` is passed into `PillarCachePtr.get_select_metadata` after every verify (`spec_scheduler.py`), per request | **Small.** Pass the policy's b per request instead of the constant. Buffers are already sized for the largest budget. |
+| **k per cycle (4/8/16)** | `spec_stride` is a scheduler constant; a request switches from drafting to verifying when `cur_spec_idx == spec_stride`. Buffers, the score-dump kernel (`MAX_SPEC_STRIDE` is compiled in) and the rejection sampler are sized from it. | **Medium.** Start with k = 16 so everything is sized for the max, then make the draft-to-verify switch use the k chosen this cycle. Lockstep batches already keep batch-mates aligned, so one k per batch fits. Must check CUDA graphs (captured at startup) and the score-dump kernel's tile choice at each k. |
+| **k = 0 (speculation off)** | vanilla uses a different scheduler (`LockstepVanillaScheduler`) and attention path | **Hardest, and the biggest win** (chat). Either a verify-only step (one token, full attention) inside the speculative scheduler, or switching schedulers mid-run. |
+| **predictor in the loop** | coverage and hidden states are already computed for logging; online α is in the checker | **Small.** Call `Predictor.predict` each cycle; `engine/time_predictor.py` measures its cost (not run yet). |
+
+Rough total: b switching in hours, k switching in 1-2 days with validation, k = 0 another day or so.
+A cheaper intermediate result: live b switching plus a live "speculation on/off" policy on chat.
+
 ## Data and held-out evaluation
 - Predictor (Rachel's, one per model) trained on **train**-split logs (chat 100 / code 100 / math 150
   prompts x 9 fixed configs; 3.8M cycles for 1.7B), checkpoint and best-fixed selected on **dev**
@@ -68,7 +87,7 @@ Check: replaying each fixed config reproduces its measured throughput within ~1-
    SparseSpec's own default), 1.7B k=16 (34), and 8B k=16 (68 > 64). Affects PillarAttn's top-b selection
    and our coverage alike. One-line fix in `serve/attention/backend.py`, but changes those configs'
    results -> rerun needed. Maureen's call.
-4. **Simulator limitation.** A real CoverSpec run would generate somewhat different text than the logged
+4. **Simulated, not live** (see [above](#why-the-engine-cant-switch-yet)); predictor overhead not included yet. **Simulator limitation.** A real CoverSpec run would generate somewhat different text than the logged
    fixed runs; the simulator assumes acceptance at a point equals that config's logged acceptance there.
    Good estimate, not a live measurement.
 5. **Minor:** the cost model was fitted on test logs' cycle times (timing only, shared by all policies;

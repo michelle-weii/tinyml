@@ -3,10 +3,17 @@
 Adaptive draft length k and KV budget b for SparseSpec, chosen per cycle by a small learned predictor
 that can use attention coverage. Evaluated in a replay simulator built from logged runs.
 
+> [!WARNING]
+> **All CoverSpec numbers below are simulated, not measured.** The engine runs one fixed (k, b) per run;
+> it cannot switch k or b during generation yet. CoverSpec's speedups come from replaying logs of real
+> fixed-config GPU runs (simulator matches real fixed-config runs within 1-4%), but **no live CoverSpec
+> run exists**, and predictor overhead per cycle is not yet included. Showing a real speedup needs live
+> switching in the engine: see [what that takes](docs/RESULTS.md#why-the-engine-cant-switch-yet).
+
 **Details:** [docs/RESULTS.md](docs/RESULTS.md) (full tables, data splits, how the simulator works, all flags) ·
 **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
-## Results so far (seed 0, simulated, held-out test prompts)
+## Results so far (SIMULATED, seed 0, held-out test prompts)
 
 Speedup over vanilla decoding, geometric mean over chat, code and math:
 
@@ -39,6 +46,9 @@ fraction of oracle ([1.7B](figures/sim/fig_fraction_of_oracle_Qwen3-1.7B.png), [
 [simulator check](figures/sim/fig_predicted_vs_measured.png). PDFs and CSVs in [figures/sim/](figures/sim/).
 
 ## Flags for the team
+0. **CoverSpec has only been simulated.** A live engine run with per-cycle k/b switching is needed to
+   claim real speedups. b switching looks easy; k switching and turning speculation off take real work
+   ([details](docs/RESULTS.md#why-the-engine-cant-switch-yet)). Engine owner's call (Maureen).
 1. **Coverage, the paper's central claim, doesn't help yet.** Needs a decision.
 2. **Use simulated numbers, not measured ones.** Repetition loops (Qwen3 repeating text to the 16K cap)
    make measured fixed-config throughput mostly luck under lockstep batching.
