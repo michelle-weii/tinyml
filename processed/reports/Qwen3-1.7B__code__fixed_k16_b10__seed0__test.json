@@ -1,0 +1,114 @@
+{
+  "key": "Qwen3-1.7B__code__fixed_k16_b10__seed0__test",
+  "dir": "../results/Qwen3-1.7B/code/fixed_k16_b10/seed0/test",
+  "status": "PASS",
+  "meta": {
+    "model": "Qwen3-1.7B",
+    "gpu": "A6000",
+    "workload": "code",
+    "policy": "fixed_k16_b10",
+    "k": 16,
+    "b": 0.1,
+    "seed": 0,
+    "split": "test",
+    "batch_size": 16,
+    "min_budget": 32,
+    "temperature": 0.65,
+    "schedule": "lockstep",
+    "cycle0": "prefill",
+    "merge_batches": 1,
+    "max_new_tokens": 16384,
+    "prefill_tokens": 2048,
+    "engine": "coverspec-engine-1",
+    "sparsespec_commit": "5c9616c",
+    "model_id": "Qwen/Qwen3-1.7B",
+    "prompts_file": "code_test.jsonl",
+    "max_prompts": 0
+  },
+  "checks": {
+    "columns_present": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "no_nulls": {
+      "ok": true,
+      "detail": ""
+    },
+    "meta_complete": {
+      "ok": true,
+      "detail": ""
+    },
+    "k_in_grid": {
+      "ok": true,
+      "detail": "[np.int64(16)]"
+    },
+    "b_in_grid": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "k0_rows_wellformed": {
+      "ok": true,
+      "detail": ""
+    },
+    "positions_contiguous": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "accept_pattern": {
+      "ok": true,
+      "detail": "rows after a rejection, or stopped early without a rejection: []"
+    },
+    "emitted_matches": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "coverage_in_0_1": {
+      "ok": true,
+      "detail": ""
+    },
+    "coverage_monotone_in_b": {
+      "ok": true,
+      "detail": "0.0000% of rows violate c2<=c5<=c10"
+    },
+    "cycle_time_positive": {
+      "ok": true,
+      "detail": ""
+    },
+    "tokens_read_positive": {
+      "ok": true,
+      "detail": ""
+    },
+    "per_request_sequences": {
+      "ok": true,
+      "detail": "[]"
+    },
+    "batch_lockstep": {
+      "ok": true,
+      "detail": "batch-mates must share k, cycle time and tokens_read at each cycle"
+    },
+    "batch_size_matches": {
+      "ok": true,
+      "detail": "batch_size should equal the number of requests still running"
+    },
+    "batch_size_le_meta": {
+      "ok": true,
+      "detail": ""
+    },
+    "hidden_every_4th_cycle": {
+      "ok": true,
+      "detail": "0.0% of expected cycles missing; d=256"
+    }
+  },
+  "summary": {
+    "requests": 100,
+    "cycles": 131267,
+    "tokens": 1257678,
+    "mean_output_len": 12576.78,
+    "capped_requests": 0,
+    "tok_per_s": 413.1763649355701,
+    "cond_accept_rate": 0.9190372187551992,
+    "mean_accepted_per_cycle": 8.584663319798578
+  },
+  "processed_at": "2026-11-30 05:15:38",
+  "label_rows": 1226156
+}

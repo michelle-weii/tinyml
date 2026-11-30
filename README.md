@@ -1,3 +1,65 @@
+# CoverSpec
+
+Adaptive draft length k and KV budget b for SparseSpec, chosen per cycle by a small learned predictor
+that can use attention coverage. Evaluated in a replay simulator built from logged runs.
+
+**Details:** [docs/RESULTS.md](docs/RESULTS.md) (full tables, data splits, how the simulator works, all flags) ·
+**W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
+
+## Results so far (seed 0, simulated, held-out test prompts)
+
+Speedup over vanilla decoding, geometric mean over chat, code and math:
+
+| | Qwen3-1.7B | Qwen3-8B |
+|---|---|---|
+| oracle (upper bound) | 1.39x | 1.14x |
+| **CoverSpec** | **1.16x** | **1.05x** |
+| CoverSpec without the coverage input | 1.15x | 1.05x |
+| best single fixed (k, b) | 0.90x | 0.89x |
+| SparseSpec default (k=8, b=5%) | 0.80x | 0.77x |
+
+- **Adaptive k/b works:** 1.24-1.25x on code/math for 1.7B (1.34x on AIME 2026), and it learns to turn
+  speculation off on chat, where every fixed config is slower than vanilla.
+- **Coverage adds ~nothing:** the predictor without it scores the same. The gain comes from the
+  learned predictor and the option to switch speculation off.
+
+## Figures
+Speedup per workload (bars simulated, ◆ measured):
+
+![main result, Qwen3-1.7B](figures/sim/fig_main_Qwen3-1.7B.png)
+![main result, Qwen3-8B](figures/sim/fig_main_Qwen3-8B.png)
+
+Ablations (CoverSpec vs no coverage, single α, prompt-only, ...):
+
+![ablations, Qwen3-1.7B](figures/sim/fig_ablations_Qwen3-1.7B.png)
+![ablations, Qwen3-8B](figures/sim/fig_ablations_Qwen3-8B.png)
+
+More: fixed-config heatmaps ([1.7B](figures/sim/fig_heatmap_Qwen3-1.7B.png), [8B](figures/sim/fig_heatmap_Qwen3-8B.png)),
+fraction of oracle ([1.7B](figures/sim/fig_fraction_of_oracle_Qwen3-1.7B.png), [8B](figures/sim/fig_fraction_of_oracle_Qwen3-8B.png)),
+[simulator check](figures/sim/fig_predicted_vs_measured.png). PDFs and CSVs in [figures/sim/](figures/sim/).
+
+## Flags for the team
+1. **Coverage, the paper's central claim, doesn't help yet.** Needs a decision.
+2. **Use simulated numbers, not measured ones.** Repetition loops (Qwen3 repeating text to the 16K cap)
+   make measured fixed-config throughput mostly luck under lockstep batching.
+3. **SparseSpec drops some attention-score rows** at 8B k=8 (its own default), 1.7B k=16 and 8B k=16.
+   One-line fix, but those configs would need rerunning. Maureen's call.
+4. **Not run yet:** extra seeds (error bars), batch-size sweep, predictor timing.
+
+Details on each: [docs/RESULTS.md](docs/RESULTS.md#flags-for-the-team).
+
+## Repo map
+| | |
+|---|---|
+| `engine/` | SparseSpec + lockstep logging, coverage export. Install: `bash engine/install.sh` (uv) |
+| `analysis/` | data, log checker, Slurm job generation (Sophia, below) |
+| `predictor/` | predictor training (Rachel) |
+| `sim/` | replay simulator, policies, figures (Anne) |
+| `jobs/` | Slurm templates, job scripts, watchdog, [overnight notes](jobs/OVERNIGHT_NOTES.md) |
+| `results/`, `processed/`, `predictors/`, `figures/sim/` | committed summaries; bulk logs (42 GB) are on `/data/cl/u/mjwei/tinyml` |
+
+---
+
 # Person 3 (Sophia): data and analysis scripts
 
 Matches the 4-day plan: per-position log format, `results/<model>/<workload>/<policy>/seed<s>/<split>/`,

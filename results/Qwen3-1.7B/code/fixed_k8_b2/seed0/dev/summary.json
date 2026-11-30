@@ -1,0 +1,53 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 1,
+  "max_new_tokens": 16384,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "code_dev.jsonl",
+  "max_prompts": 0,
+  "model_load_s": 33.44668406411074,
+  "batches": 2,
+  "requests": 30,
+  "output_tokens": 223004,
+  "logged_tokens": 222997,
+  "cycle_s": 673.9952800399624,
+  "prefill_s": 0.6917365859262645,
+  "logging_s": 13.861442856956273,
+  "wall_s": 688.5505333337933,
+  "tok_per_s_cycles": 330.85840005701243,
+  "tok_per_s_wall": 323.8745585168153,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 16,
+      "output_tokens": 117253,
+      "max_output": 16384,
+      "wall_s": 344.03530342993326,
+      "capped": 3,
+      "cycles": 3093,
+      "cycle_ms": 336676.27314454876,
+      "logged_tokens": 117250,
+      "prefill_ms": 365.0871068239212,
+      "logging_ms": 6992.983324453235
+    },
+    {
+      "batch_id": 1,
+      "requests": 14,
+      "output_tokens": 105751,
+      "max_output": 16384,
+      "wall_s": 344.51522990386,
+      "capped": 4,
+      "cycles": 3097,
+      "cycle_ms": 337319.0068954136,
+      "logged_tokens": 105747,
+      "prefill_ms": 326.6494791023433,
+      "logging_ms": 6868.459532503039
+    }
+  ]
+}
