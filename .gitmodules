@@ -1,0 +1,3 @@
+[submodule "engine/SparseSpec"]
+	path = engine/SparseSpec
+	url = https://github.com/sspec-project/SparseSpec

@@ -1,0 +1,65 @@
+diff --git a/serve/model/model.py b/serve/model/model.py
+index 2a37f94..766c009 100644
+--- a/serve/model/model.py
++++ b/serve/model/model.py
+@@ -66,7 +66,10 @@ class KVPool:
+         )
+ 
+         # NOTE(Yilong): This could be super slow on certain machines.
+-        self._MAX_CPU_CAPACITY = math.ceil(self.capacity * 1.5)
++        # CoverSpec: offloading is off, so the pinned host pool can be shrunk to 0
++        self._MAX_CPU_CAPACITY = math.ceil(
++            self.capacity * getattr(KVPool, "CPU_CAPACITY_RATIO", 1.5)
++        )
+         self._free_cpu = array.array("i", range(self._MAX_CPU_CAPACITY))
+         self._physical_mem_cpu = torch.empty(
+             (
+diff --git a/serve/request/kv_cache_ptr/pillar.py b/serve/request/kv_cache_ptr/pillar.py
+index 53234b3..9a08015 100644
+--- a/serve/request/kv_cache_ptr/pillar.py
++++ b/serve/request/kv_cache_ptr/pillar.py
+@@ -357,9 +357,12 @@ class PillarCachePtr(StreamingCachePtr):
+                     token_indptr_host[idx + 1] - token_indptr_host[idx]
+                 ) * cls.NUM_QO_HEADS // cls.NUM_KV_HEADS > 64:
+                     # This warning is kernel implementation limit
+-                    print(
+-                        f"[Warning]: packed qo-len exceeds 64, which will be truncated"
+-                    )
++                    # CoverSpec: warn once instead of every verify of every request
++                    if not getattr(cls, "_WARNED_PACKED_QO", False):
++                        cls._WARNED_PACKED_QO = True
++                        print(
++                            f"[Warning]: packed qo-len exceeds 64, which will be truncated"
++                        )
+ 
+                 verify_kv_indptr_host.append(dump_logits_len)
+                 dump_logits_len += request.len_loading_kv_cache
+diff --git a/serve/scheduler/scheduler.py b/serve/scheduler/scheduler.py
+index 71aca17..95c6947 100644
+--- a/serve/scheduler/scheduler.py
++++ b/serve/scheduler/scheduler.py
+@@ -322,7 +322,9 @@ class BaseScheduler:
+ 
+             # chunked prefill
+             num_tokens = min(
+-                request.len_token_ids - request.len_kv_cache, self._args["chunk_size"]
++                request.len_token_ids - request.len_kv_cache,
++                # CoverSpec: per-request prefill chunk (lockstep prefill)
++                getattr(request, "prefill_chunk", self._args["chunk_size"]),
+             )
+             request.kv_cache_ptr.allocate_tokens(num_tokens)
+ 
+diff --git a/serve/scheduler/spec_scheduler.py b/serve/scheduler/spec_scheduler.py
+index 6a6b711..e13ff93 100644
+--- a/serve/scheduler/spec_scheduler.py
++++ b/serve/scheduler/spec_scheduler.py
+@@ -166,7 +166,8 @@ class SpecScheduler(BaseScheduler):
+                 # chunked prefill
+                 num_tokens = min(
+                     request.len_token_ids - request.len_kv_cache,
+-                    self._args["chunk_size"],
++                    # CoverSpec: per-request prefill chunk (lockstep prefill)
++                    getattr(request, "prefill_chunk", self._args["chunk_size"]),
+                 )
+                 request.kv_cache_ptr.allocate_tokens(num_tokens)
+                 if request.status == Request.ReqExecType.DRAFT:

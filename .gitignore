@@ -1,2 +1,4 @@
 synth/
 __pycache__/
+selftest/
+engine/.raft_built
