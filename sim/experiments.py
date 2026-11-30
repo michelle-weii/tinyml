@@ -140,9 +140,10 @@ class ExperimentRunner:
             row["latency_mean_ms"], row["latency_p99_ms"] = latency_summary(latency, weight)
         rows.append(row)
         bucket = pooled[model, workload, policy, source]
-        # Batch ids repeat across seeds, so key pooled batches by (seed, batch).
-        bucket[0].update({(seed, b): t for b, t in tokens.items()})
-        bucket[1].update({(seed, b): m for b, m in milliseconds.items()})
+        # Batch ids repeat across seeds and splits (test / test_unseen), so key pooled
+        # batches by (split, seed, batch).
+        bucket[0].update({(split, seed, b): t for b, t in tokens.items()})
+        bucket[1].update({(split, seed, b): m for b, m in milliseconds.items()})
         if latency:
             bucket[2].extend(latency)
             bucket[3].extend(weight)
