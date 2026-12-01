@@ -235,6 +235,23 @@ def check_live(tmp, root, processed, preds, sim_out):
         assert not failed, (label, failed)
         assert set(used) <= {0} | set(ctl.draft_lengths), used
         print(f"  live {label}: k chosen per cycle {dict(sorted(used.items()))}, checker PASS")
+    # 2b. the live simple rule: speculation off below the threshold, the fixed (k, b) above it; checker passes
+    ctl = LiveController("rule", cost, None, draft_lengths=(4,), budgets=(0.10,), rule_ctx=300)
+    label = policy_label("rule", ctl.draft_lengths, ctl.budgets, ctl.allow_k0, rule_ctx=300)
+    assert label == "live_rule_k4_b10_ctx300", label
+    for ctxs, want in [((50, 60), 0), ((200, 150), 4)]:
+        ctl.reset()
+        for i, c in enumerate(ctxs):
+            ctl.start(f"r{i}", c, np.zeros(3, np.float32), None)
+        k, budgets = ctl.decide([f"r{i}" for i in range(len(ctxs))])
+        assert k == want and all(b == (0.10 if want else 0.0) for b in budgets.values()), (ctxs, k, budgets)
+    d = os.path.join(live_root, MODEL, "math", label, "seed0", "test")
+    used = fake_live_run(d, ctl, prompts_for("math", "test", 8, 4), np.random.default_rng(6))
+    checks, _ = watch_logs.check(watch_logs.read_positions(d), json.load(open(os.path.join(d, "run_meta.json"))), d)
+    assert all(v["ok"] for v in checks.values()) and set(used) <= {0, 4}, (used, checks)
+    assert policy_label("coverspec", (4, 8), (0.02, 0.05, 0.10), True,
+                        predictor_path="predictors/x/no_coverage.npz") == "live_coverspec_k0-4-8_no_coverage"
+    print(f"  live {label}: k chosen per cycle {dict(sorted(used.items()))}, checker PASS")
     # 3. with costs where every option is competitive, k, b and on/off switches all get exercised
     tight = os.path.join(tmp, "cost", "tight.json")
     json.dump(dict(min_budget=32, coefficients={"0": [16.0, 1e-4, 0.0, 0.0], "4": [26.0, 1e-4, 4e-4, 0.0],
@@ -323,7 +340,10 @@ def check_regime(tmp, root, preds):
                 ["sim.crossover", "--results", root, "--cost-results", cost_root, "--split", "test"],
                 ["sim.batch_regime", "--results", root, "--extra-results", grid, "--cost-results", cost_root,
                  "--predictors", predictors, "--batch-sizes", "4", "8", "--requests", "16", "--workers", "2"],
-                ["sim.acceptance_structure", "--results", root, "--split", "test", "--workers", "2"]):
+                ["sim.acceptance_structure", "--results", root, "--split", "test", "--workers", "2"],
+                ["sim.headroom", "--results", root, "--predictors", predictors, "--split", "test", "--workers", "2"],
+                ["sim.kb_regime", "--results", root, "--cost-results", cost_root, "--predictors", predictors,
+                 "--split", "test", "--batch-sizes", "4", "8", "--kv-scales", "4", "--requests", "16", "--workers", "2"]):
         out = os.path.join(tmp, cmd[0])
         res = subprocess.run([sys.executable, "-m", *cmd, "--out", out], cwd=REPO, capture_output=True, text=True)
         assert res.returncode == 0, (cmd[0], res.stdout[-1500:], res.stderr[-2500:])
@@ -334,7 +354,11 @@ def check_regime(tmp, root, preds):
     assert {"coverspec", "rule"} <= set(deploy.policy), set(deploy.policy)
     regime = pd.read_csv(os.path.join(tmp, "sim.batch_regime", "batch_regime.csv"))
     assert {"coverspec", "oracle", "best_fixed_wide"} <= set(regime.policy), set(regime.policy)
-    print("  granularity, crossover, batch_regime and acceptance_structure ran")
+    head = pd.read_csv(os.path.join(tmp, "sim.headroom", "headroom_geomean.csv")).set_index("policy")
+    assert {"oracle", "oracle_pm1", "oracle_request", "coverspec"} <= set(head.index), set(head.index)
+    kb = pd.read_csv(os.path.join(tmp, "sim.kb_regime", "kb_regime_geomean.csv"))
+    assert {"coverspec_gain_vs_best_b_pct", "oracle_gain_vs_best_b_pct", "static_gain_vs_best_b_pct"} <= set(kb.columns)
+    print("  granularity, crossover, batch_regime, acceptance_structure, headroom and kb_regime ran")
 
 
 def test_resume():

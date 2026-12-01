@@ -114,7 +114,8 @@ def fake_live_run(out, controller, prompts, rng, *, max_new=400, dim=512, batch=
     b per request, k = 0 steps keep the last coverage)."""
     import torch
     from engine.live import policy_label
-    label = policy_label(controller.name, controller.draft_lengths, controller.budgets, controller.allow_k0)
+    label = policy_label(controller.name, controller.draft_lengths, controller.budgets, controller.allow_k0,
+                         rule_ctx=getattr(controller, "rule_ctx", None))
     meta = dict(model=MODEL, gpu="A6000", workload=workload, policy=label, k=None, b=None, seed=seed, split=split,
                 batch_size=batch, min_budget=min_budget, temperature=0.65, schedule="lockstep", cycle0="prefill",
                 merge_batches=1, live=True, live_policy=controller.name, fake=True)

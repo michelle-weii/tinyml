@@ -1,0 +1,18 @@
+#!/bin/bash
+#SBATCH --job-name=bb64-math-fixed_k8_b5-s0
+#SBATCH --partition=long,standard
+#SBATCH --gres=gpu:a100:1
+#SBATCH --exclude=collie
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=6:00:00
+#SBATCH --requeue
+#SBATCH --open-mode=append
+#SBATCH --output=/data/cl/u/mjwei/tinyml/jobs/logs/%x.out
+set -eo pipefail
+cd /data/cl/u/mjwei/tinyml
+source engine/env.sh
+echo "host $(hostname)  arch $CUDA_ARCH  job $SLURM_JOB_ID  restart $SLURM_RESTART_COUNT"
+[ -f "results_bs64/Qwen3-1.7B/math/fixed_k8_b5/seed0/test/DONE" ] && echo "already done: results_bs64/Qwen3-1.7B/math/fixed_k8_b5/seed0/test" || \
+python -m engine.run --k 8 --b 0.05 --model Qwen3-1.7B --model_id Qwen/Qwen3-1.7B --workload math --split test \
+    --prompts data/math_test.jsonl --seed 0 --batch_size 64 --merge_batches 4 --max_new_tokens 8192 --max_prompts 0 --out results_bs64/Qwen3-1.7B/math/fixed_k8_b5/seed0/test

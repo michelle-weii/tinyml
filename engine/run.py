@@ -61,13 +61,15 @@ def parse_args(argv=None):
     ap.add_argument("--mem_fraction", type=float, default=0.92)
     ap.add_argument("--no_cuda_graph", action="store_true")
     # live adaptive mode (engine/live.py)
-    ap.add_argument("--live", choices=("coverspec", "online_alpha", "draft_only"), default=None,
+    ap.add_argument("--live", choices=("coverspec", "online_alpha", "draft_only", "rule"), default=None,
                     help="choose (k, b) every cycle with this policy instead of running one fixed config")
     ap.add_argument("--cost", default=None, help="cost model from engine/live_cost.py (default cost/<model>.json)")
     ap.add_argument("--predictor", default=None, help="predictor export (default predictors/<model>/full.npz)")
     ap.add_argument("--live_k", type=int, nargs="+", default=[4, 8, 16], help="draft lengths the policy may pick")
     ap.add_argument("--live_b", type=float, nargs="+", default=[0.02, 0.05, 0.10], help="budgets it may pick")
     ap.add_argument("--no_k0", action="store_true", help="do not allow turning speculation off")
+    ap.add_argument("--rule_ctx", type=int, default=None,
+                    help="--live rule: speculation off while the batch's total context is below this many tokens")
     ap.add_argument("--live_v2", action="store_true",
                     help="v2 live overhead fixes (docs/LIVE_OVERHEAD.md): k = 0 steps keep the request's cache pointer "
                          "instead of building a throw-away one, and the policy re-decides every 4th cycle while "
@@ -87,7 +89,10 @@ def parse_args(argv=None):
                      "under results/ as a fixed configuration")
         args.cost = args.cost or os.path.join("cost", f"{args.model}.json")
         args.predictor = args.predictor or os.path.join("predictors", args.model, "full.npz")
-        expected = policy_label(args.live, args.live_k, args.live_b, not args.no_k0)
+        if args.live == "rule" and (len(args.live_k) != 1 or len(args.live_b) != 1 or args.rule_ctx is None):
+            ap.error("--live rule needs one --live_k, one --live_b and --rule_ctx")
+        expected = policy_label(args.live, args.live_k, args.live_b, not args.no_k0, rule_ctx=args.rule_ctx,
+                                predictor_path=args.predictor)
         if args.live_v2:
             expected += "_v2"
         if args.policy and args.policy != expected:
@@ -155,7 +160,7 @@ def main(argv=None):
     if args.live:
         from engine.live import LiveController
         live = LiveController(args.live, args.cost, args.predictor, draft_lengths=args.live_k,
-                              budgets=args.live_b, allow_k0=not args.no_k0)
+                              budgets=args.live_b, allow_k0=not args.no_k0, rule_ctx=args.rule_ctx)
         live.v2 = bool(args.live_v2)
     t_load = time.perf_counter()
     eng = Engine(args.model_id, args.k or 0, args.b or 0.0, max_batch=args.batch_size, max_context=max_context,
@@ -174,7 +179,7 @@ def main(argv=None):
         settings.update(live=True, live_policy=args.live, live_k=sorted(args.live_k),
                         live_b=sorted(round(b, 2) for b in args.live_b), live_k0=not args.no_k0,
                         cost_model=args.cost, predictor=args.predictor if live.predictor is not None else None,
-                        live_v2=bool(args.live_v2))
+                        live_v2=bool(args.live_v2), rule_ctx=args.rule_ctx)
 
     first_id, first_rows = next(iter(batches.items()))
     if args.warmup_tokens > 0:
