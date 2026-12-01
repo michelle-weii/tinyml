@@ -1,13 +1,13 @@
 workload,policy,source,value
 chat,best_fixed,simulated,0.20786112386399822
 code,best_fixed,simulated,0.4091853371606676
-math,best_fixed,simulated,0.4286807048841097
+math,best_fixed,simulated,0.42404322776565756
 chat,online_alpha,simulated,1.0
 code,online_alpha,simulated,0.3721082058056212
-math,online_alpha,simulated,0.3294059302178256
+math,online_alpha,simulated,0.34329130248078804
 chat,coverspec,simulated,1.0
 code,coverspec,simulated,0.543080495222746
-math,coverspec,simulated,0.5789905654747408
+math,coverspec,simulated,0.5772379517786185
 chat,oracle,simulated,1.0
 code,oracle,simulated,1.0
 math,oracle,simulated,1.0
