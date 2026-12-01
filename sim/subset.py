@@ -26,6 +26,7 @@ FACTORIES = {
     "oracle": lambda c, p: OraclePolicy(c),
     "coverspec": lambda c, p: CoverSpecPolicy(c, p["full"], name="coverspec"),
     "ablate_no_coverage": lambda c, p: CoverSpecPolicy(c, p["no_coverage"], name="ablate_no_coverage"),
+    "ablate_prompt_only": lambda c, p: CoverSpecPolicy(c, p["prompt_only"], name="ablate_prompt_only"),
     "ablate_draft_only": lambda c, p: CoverSpecPolicy(c, p["full"], name="ablate_draft_only", budgets=(0.05,)),
     "ablate_sparsity_only": lambda c, p: CoverSpecPolicy(c, p["full"], name="ablate_sparsity_only",
                                                          draft_lengths=(8,), allow_no_speculation=False),

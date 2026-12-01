@@ -64,6 +64,11 @@ class CostModel:
         draft_tokens = self.tokens_read(k, budgets, contexts) - sum(contexts)
         return self.fixed_ms(k, contexts) + self.marginal_ms_per_token(k) * draft_tokens
 
+    def cycle_ms_from_reads(self, k: int, tokens_read: int, verify_tokens: int, batch_size: int) -> float:
+        """Predicted time of a logged cycle from its own read counts (used to check extrapolation)."""
+        c0, c_verify, c_draft, c_batch = self._coefficients(k)
+        return float(c0 + c_verify * verify_tokens + c_draft * (tokens_read - verify_tokens) + c_batch * batch_size)
+
     def marginal_ms_per_token(self, k: int) -> float:
         """Cost of one more draft KV read, the only term the per-request budgets change."""
         return float(self._coefficients(k)[2])

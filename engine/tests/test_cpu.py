@@ -18,6 +18,7 @@ import sys
 import tempfile
 
 import numpy as np
+import pandas as pd
 import torch
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -92,6 +93,16 @@ def test_prompt_scores():
     manual = torch.stack([torch.softmax(q[l][h * group + j] @ k[l][:, h].T / math.sqrt(d), 0)
                           for j in range(group)]).mean(0)
     assert torch.allclose(s[l * hkv + h], manual, atol=1e-5)
+
+
+def test_extra_budget_sizes():
+    from engine.coverage import BUDGETS, selection_size, selection_sizes
+    for kv, recent in [(100, 1), (5000, 10), (16000, 18)]:
+        n_hist, n_sel = selection_sizes(kv, recent, 32)
+        for b in BUDGETS:
+            assert selection_size(kv, recent, 32, b, n_sel) == n_sel[BUDGETS.index(b)]
+            assert selection_size(kv, recent, 32, b) == n_sel[BUDGETS.index(b)]
+        assert selection_size(kv, recent, 32, 0.30) == min(n_hist, max(0, max(32, -(-kv * 3 // 10)) - recent))
 
 
 def test_prefill_chunks():
@@ -253,6 +264,7 @@ def check_live(tmp, root, processed, preds, sim_out):
                              capture_output=True, text=True)
         assert res.returncode == 0, (cmd, res.stdout[-1500:], res.stderr[-2000:])
     print("  whatif_kv and robustness ran")
+    check_regime(tmp, root, preds)
     res = subprocess.run([sys.executable, "-m", "engine.compare_live", "--live", live_root, "--sim", sim_out,
                           "--results", root, "--out", os.path.join(tmp, "live_fig")], cwd=REPO,
                          capture_output=True, text=True)
@@ -260,6 +272,69 @@ def check_live(tmp, root, processed, preds, sim_out):
         raise AssertionError(f"compare_live failed:\n{res.stdout[-2000:]}\n{res.stderr[-2000:]}")
     assert os.path.exists(os.path.join(tmp, "live_fig", "live_vs_sim.csv"))
     print("  compare_live table written")
+
+
+def check_regime(tmp, root, preds):
+    """The 'when does adapting pay off?' scripts: exact static optimum == simulator, all four scripts run."""
+    from analysis.common import run_dir
+    from engine.tests.fake_runs import MODEL, fake_run, prompts_for
+    from sim.policies import FixedPolicy
+    from sim.regime import alias_group, batch_ms_fixed, batch_ms_per_request, configs_of, fixed_table, load_index
+    from sim.run_all import fit_cost_models
+    from sim.simulator import BatchSimulator
+
+    rng = np.random.default_rng(11)
+    grid, cost_root = os.path.join(tmp, "results_grid"), os.path.join(tmp, "results_cost")
+    for workload in ("math", "code", "chat"):
+        for b in (0.01, 0.20, 0.30):
+            fake_run(run_dir(grid, MODEL, workload, f"fixed_k8_b{int(round(b * 100))}", 0, "test"), 8, b,
+                     prompts_for(workload, "test", 8, 4), rng, max_new=400, dim=512, workload=workload)
+    for k, b in [(0, 0.0), (4, 0.02), (8, 0.1), (16, 0.1)]:
+        fake_run(run_dir(cost_root, MODEL, "math", "vanilla" if k == 0 else f"fixed_k{k}_b{int(round(b * 100))}", 0,
+                         "train_bs8"), k, b, prompts_for("math", "train", 16, 8), rng, max_new=300, dim=512, batch=8,
+                 split="train_bs8")
+    index = load_index(root, [grid], splits=["test"], log=lambda *_: None)
+    costs = fit_cost_models(index, None, 32, log=lambda *_: None)
+    worst = 0.0
+    for key, group in index.groups.items():
+        cost = costs[key[0]]
+        configs = configs_of(group, "all")
+        assert any(c[1] in (0.2, 0.3) for c in configs), configs
+        table = fixed_table(group, cost, configs)
+        sim = BatchSimulator(group, cost)
+        for c in configs:
+            res = sim.run(FixedPolicy(*c))
+            for b, rids in group.batches.items():
+                worst = max(worst, abs(res.batch_ms[b] - batch_ms_fixed(table, cost, rids, c)) / res.batch_ms[b])
+        for b, rids in group.batches.items():
+            same_k = [c for c in configs if c[0] == 8]
+            assert batch_ms_per_request(table, cost, rids, same_k)[0] <= \
+                min(batch_ms_fixed(table, cost, rids, c) for c in same_k) + 1e-6
+        big = alias_group(group, 6, 2, seed=1)
+        res = BatchSimulator(big, cost).run(FixedPolicy(8, 0.05))
+        big_table = fixed_table(big, cost, [(8, 0.05)])
+        for b, rids in big.batches.items():
+            assert abs(res.batch_ms[b] - batch_ms_fixed(big_table, cost, rids, (8, 0.05))) <= 1e-9 * res.batch_ms[b]
+    assert worst < 1e-9, worst
+    print(f"  static optimum matches the simulator (max rel. diff {worst:.1e}); random batches replay exactly")
+    predictors = os.path.dirname(preds)
+    for cmd in (["sim.granularity", "--results", root, "--extra-results", grid, "--predictors", predictors,
+                 "--split", "test", "--workers", "2"],
+                ["sim.crossover", "--results", root, "--cost-results", cost_root, "--split", "test"],
+                ["sim.batch_regime", "--results", root, "--extra-results", grid, "--cost-results", cost_root,
+                 "--predictors", predictors, "--batch-sizes", "4", "8", "--requests", "16", "--workers", "2"],
+                ["sim.acceptance_structure", "--results", root, "--split", "test", "--workers", "2"]):
+        out = os.path.join(tmp, cmd[0])
+        res = subprocess.run([sys.executable, "-m", *cmd, "--out", out], cwd=REPO, capture_output=True, text=True)
+        assert res.returncode == 0, (cmd[0], res.stdout[-1500:], res.stderr[-2500:])
+        assert any(f.endswith(".png") for f in os.listdir(out)), (cmd[0], os.listdir(out))
+    table = pd.read_csv(os.path.join(tmp, "sim.granularity", "granularity_geomean.csv"))
+    assert {"global", "workload", "batch", "request", "cycle"} <= set(table.level), set(table.level)
+    deploy = pd.read_csv(os.path.join(tmp, "sim.granularity", "deployable_geomean.csv"))
+    assert {"coverspec", "rule"} <= set(deploy.policy), set(deploy.policy)
+    regime = pd.read_csv(os.path.join(tmp, "sim.batch_regime", "batch_regime.csv"))
+    assert {"coverspec", "oracle", "best_fixed_wide"} <= set(regime.policy), set(regime.policy)
+    print("  granularity, crossover, batch_regime and acceptance_structure ran")
 
 
 def test_resume():
@@ -291,7 +366,7 @@ def main():
     ap.add_argument("--quick", action="store_true")
     quick = ap.parse_args().quick
     tests = [test_selection_sizes_match_pillar, test_coverage_brute_force, test_prompt_scores,
-             test_prefill_chunks, test_recorder_rules, test_resume]
+             test_extra_budget_sizes, test_prefill_chunks, test_recorder_rules, test_resume]
     for t in tests:
         t()
         print(f"ok  {t.__name__}")

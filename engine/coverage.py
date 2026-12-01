@@ -30,11 +30,21 @@ from typing import List, Optional, Sequence
 import torch
 
 BUDGETS = (0.02, 0.05, 0.10)
+# Extra fixed budgets for the budget-grid extension (fixed runs only; coverage is still logged at BUDGETS).
+# 30% is the largest that fits SparseSpec's selected-KV buffer (6K tokens) at a 16K context.
+EXTRA_BUDGETS = (0.01, 0.20, 0.30)
 
 
 def budget_tokens(b: float, kv_len: int, min_budget: int) -> int:
     """KV positions a draft step reads at budget b (PillarCachePtr.get_select_metadata)."""
     return min(kv_len, max(min_budget, math.ceil(kv_len * b)))
+
+
+def selection_size(kv_len: int, n_recent: int, min_budget: int, b: float, n_sel=None) -> int:
+    """Positions selected at budget b: from n_sel (in BUDGETS order) when b is on the grid, else computed."""
+    if n_sel is not None and round(b, 2) in BUDGETS:
+        return n_sel[BUDGETS.index(round(b, 2))]
+    return selection_sizes(kv_len, n_recent, min_budget, budgets=(b,))[1][0]
 
 
 def selection_sizes(kv_len: int, n_recent: int, min_budget: int, budgets=BUDGETS):

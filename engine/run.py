@@ -96,7 +96,12 @@ def parse_args(argv=None):
     if args.k == 0:
         args.b = 0.0
     if (args.k, args.b) not in [(k, round(b, 4)) for k, b in CONFIGS]:
-        ap.error(f"(k, b) = ({args.k}, {args.b}) is not in the grid {CONFIGS}")
+        from engine.coverage import EXTRA_BUDGETS
+        if not (args.k > 0 and args.b in EXTRA_BUDGETS):
+            ap.error(f"(k, b) = ({args.k}, {args.b}) is not in the grid {CONFIGS} (extra budgets: {EXTRA_BUDGETS})")
+        if os.path.normpath(args.out).split(os.sep)[0] == "results":
+            ap.error("write extra-budget runs outside results/ (e.g. results_grid/...): the main simulator "
+                     "averages request lengths over every run under results/")
     expected = cfg_policy(args.k, args.b)
     if args.policy and args.policy != expected:
         ap.error(f"--policy {args.policy} does not match --k {args.k} --b {args.b} (expected {expected})")

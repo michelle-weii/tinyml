@@ -72,13 +72,18 @@ class RunGroup:
     cost_rows: List[dict] = field(default_factory=list)
     batches: Dict[int, List[str]] = field(default_factory=dict)
     prompt_len: Dict[str, int] = field(default_factory=dict)
+    # configs whose runs set the common output length (None = all); sim.regime pins this to the main
+    # grid so that adding extra-budget runs does not change any request's length
+    length_configs: Optional[List[Config]] = None
 
     def output_length(self, request_id: str, own_config: Optional[Config] = None) -> int:
         # Policies are compared at equal work, so by default every policy generates the mean
         # length across logged configs. Validation replays a fixed config at its own run's length.
         if own_config is not None:
             return self.traces[own_config][request_id].total_emitted
-        lengths = [runs[request_id].total_emitted for runs in self.traces.values() if request_id in runs]
+        configs = self.length_configs if self.length_configs is not None else list(self.traces)
+        lengths = [self.traces[c][request_id].total_emitted for c in configs
+                   if c in self.traces and request_id in self.traces[c]]
         return int(round(float(np.mean(lengths))))
 
     def speculative_configs(self) -> List[Config]:

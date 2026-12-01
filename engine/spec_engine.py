@@ -82,7 +82,7 @@ from serve.utils import dtype_to_bytes, global_logging_config, setup_seed, wandb
 # time to the next cycle's cycle_time_ms. Keep its in-memory counters (log_data), drop the upload.
 wandb_logger.step = lambda *a, **k: None
 
-from engine.coverage import BUDGETS, budget_tokens, coverage, prompt_scores, selection_sizes  # noqa: E402
+from engine.coverage import BUDGETS, budget_tokens, coverage, prompt_scores, selection_size, selection_sizes  # noqa: E402
 from engine.lockstep import prefill_chunk, prefill_passes  # noqa: E402
 from engine.recorder import BatchRecorder, Outcome  # noqa: E402
 
@@ -353,7 +353,7 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
                 ptr = r.kv_cache_ptr
                 n_hist, n_sel = selection_sizes(ptr.len_kv_cache, a + 2, self.eng.min_budget)
                 assert ptr.len_kv_cache == ctx + a + 1 and n_hist == ctx - 1, (ptr.len_kv_cache, ctx, a)
-                self.eng.check_selection(ptr, n_sel, b_used)
+                self.eng.check_selection(ptr, n_sel, b_used, n_recent=a + 2)
                 cov_jobs.append((r.prompt_id, before["verify_start"][idx], n_hist, n_sel))
                 if self.rec.next_needs_hidden(r.prompt_id):
                     o.next_hidden = self._hidden_row(token_indptr[idx] + a)
@@ -503,8 +503,9 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
                 n_hist, n_sel = selection_sizes(ptr.len_kv_cache, 1, eng.min_budget)
                 hists.append(s[:, :n_hist]); sizes.append(n_sel); idx_tensors.append(ids)
                 # live: rank for the largest budget; smaller budgets take a prefix (top-k is sorted)
-                b_idx = len(BUDGETS) - 1 if eng.live is not None else eng.b_index
-                want.append(n_sel[b_idx] if eng.cycle0 == "prefill" else 0)
+                b_rank = max(BUDGETS) if eng.live is not None else eng.b
+                want.append(selection_size(ptr.len_kv_cache, 1, eng.min_budget, b_rank, n_sel)
+                            if eng.cycle0 == "prefill" else 0)
             with self._logging_only(eng.live is None or not eng.live.uses_coverage):
                 cov, index = coverage(hists, sizes, want_index=want)
             for (i, r), c, top, ids, w, ns in zip(survivors, cov.tolist(), index, idx_tensors, want, sizes):
@@ -618,7 +619,8 @@ class Engine:
         self.k, self.b, self.min_budget = int(k), float(b), int(min_budget)
         self.schedule, self.cycle0, self.prefill_tokens = schedule, cycle0, int(prefill_tokens)
         self.need_prompt_scores = self.k > 0 and schedule == "lockstep"
-        self.b_index = BUDGETS.index(round(b, 2)) if self.k else -1
+        # fixed runs may also use an EXTRA_BUDGETS value (budget-grid extension); coverage stays at BUDGETS
+        self.b_index = BUDGETS.index(round(b, 2)) if self.k and round(b, 2) in BUDGETS else -1
         device = "cuda:0"
         torch.set_default_device(device)
         torch.set_default_dtype(dtype)
@@ -642,7 +644,7 @@ class Engine:
 
         # buffer sizes: lockstep verifies the whole batch at once, so SparseSpec's defaults
         # (256K verify tokens) are too small at batch 16 x 16K
-        budget_max = max(self.min_budget, math.ceil(max(BUDGETS) * max_context))
+        budget_max = max(self.min_budget, math.ceil(max(BUDGETS + ((b,) if self.k else ())) * max_context))
         PillarCachePtr.MAX_TOTAL_VERIFY_KV_LEN = pow2ceil(max(256 * 1024, max_batch * (max_context + self.k + 2)))
         PillarCachePtr.MAX_TOTAL_DRAFT_KV_LEN = pow2ceil(max(
             128 * 1024, max_batch * (budget_max + self.k + 4), max_batch * (max_prompt + self.k + 4)))
@@ -703,8 +705,11 @@ class Engine:
         self._selection_checked = False
 
     # sanity check that our coverage describes exactly the set SparseSpec will draft from
-    def check_selection(self, ptr, n_sel, b=None):
-        want = n_sel[BUDGETS.index(round(self.b if b is None else b, 2))]
+    def check_selection(self, ptr, n_sel, b=None, n_recent=None):
+        b = self.b if b is None else b
+        if round(b, 2) not in BUDGETS and n_recent is None:
+            raise ValueError("check_selection needs n_recent for a budget outside BUDGETS")
+        want = selection_size(ptr.len_kv_cache, n_recent or 0, self.min_budget, b, n_sel)
         if ptr.len_selected_indices_gpu != want:
             raise RuntimeError(f"coverage/selection mismatch: SparseSpec selected {ptr.len_selected_indices_gpu} "
                                f"positions, coverage assumes {want}")

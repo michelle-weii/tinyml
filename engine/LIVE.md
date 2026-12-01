@@ -68,3 +68,10 @@ signal figures (`figures/analysis/`). Commit those folders.
   the hidden state projected to 256-d and refreshed every 4th cycle, decayed acceptance α, and the
   cost model fitted from the fixed-configuration logs (`engine/live_cost.py`).
 - Logs have k and b varying by cycle; k = 0 cycles are ordinary k = 0 rows.
+
+## 5. "When does adapting pay off?" experiments
+
+Six more experiments (granularity of the oracle's headroom, KV/weights crossover, bigger batches,
+wider budget grid, a simple rule, acceptance structure): see `jobs/regime/README.md`.
+Short version: `python jobs/make_regime_jobs.py && sbatch jobs/regime/debug.sbatch`, then
+`bash jobs/regime/submit.sh`.
