@@ -2,17 +2,29 @@
 
 Adaptive draft length k and KV budget b for SparseSpec, chosen per cycle by a small learned predictor
 that can use attention coverage. Evaluated live on GPU (the engine switches k and b every cycle) and in a
-replay simulator built from logged runs.
-
-> [!WARNING]
-> **Two kinds of numbers.** *Live* = real GPU runs where the engine switches k and b every cycle, with every cost
-> counted (predictor, coverage, switching). *Simulated* = replays of logged fixed-config runs, without predictor or
-> switching costs. **Report the live numbers**; use simulated ones only for what live can't measure (oracles,
-> bigger batches, other budgets).
+replay simulator built from logged runs (simulated numbers leave out predictor and switching costs).
 
 📄 **Full results: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md)**: all tables, per-seed numbers, ablations,
 what the policy chose, regime analysis, data splits, flags and next steps. Engine overhead: [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md) ·
 **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
+
+## What ran last night (Nov 30 -> Dec 1)
+188 Slurm jobs, all completed (the watchdog resubmitted preempted jobs). Live runs are real GPU runs where the engine
+picks k and b every cycle with every cost counted; they are the numbers to report.
+
+| what | jobs | why | what happened |
+|---|---|---|---|
+| **Live CoverSpec v1** and ablations: k only, b only, online α (seed 0) | 24 ([jobs/live/](jobs/live/)) | first test of Maureen's live mode | worked, no crashes, k and b switched every cycle; but speculation-off steps were ~19% slower than vanilla and the policy turned speculation off too often |
+| **Seeds 1-2** for live CoverSpec v1 and vanilla | 32 | single runs swing ~15% from repetition loops | 3 seeds per method; all speedups are now seed-paired means |
+| **Same-night fixed baselines**: the dev-selected fixed config at seeds 0-2, plus other fixed configs at seed 0 | 37 | the previous night's fixed runs were ~10% slower (1.7B nodes), so comparing to them was unfair | fair baseline: 1.08x (1.7B) and 0.84x (8B) |
+| **Profiling and debug** runs | 3 | find where live mode loses time | overhead was in SparseSpec's speculation-off path (throw-away KV pointers, attention planning), not the predictor |
+| **Live v2**: overhead fixes (`--live_v2`) + timing model refit on same-night runs; CoverSpec at 3 seeds, k only and online α at seed 0 | 40 + refit + A/B ([jobs/live_v2/](jobs/live_v2/)) | fix the problems found above | speculation-off overhead halved (19% -> 9%); CoverSpec 1.15x (1.7B) and 0.93x (8B), beating the fixed baseline |
+| **Regime experiments** (Maureen): fixed runs at 1/20/30% budgets, timing runs at batch 32-128, lockstep penalty, CPU analysis | 36 + 6 + 2 + 1 ([jobs/regime/](jobs/regime/)) | when does adapting k and b pay off? | coverage and adaptive b only start to matter at batch 64-128; 20% budget beats 10%; a simple rule nearly matches CoverSpec |
+| **Extras** (Maureen): latency, KV what-if, robustness, simulator figures with the pooling fix | 2 | figures for the paper | in [figures/](figures/) |
+
+Timeline: seeds, controls and v1 runs from ~02:30; profiling showed the overhead by ~03:30; v2 fixes in at 03:47 and
+the timing refit at 04:32; v2 runs finished and the live table was built at ~06:50; the regime analysis finished at
+07:34. Overhead details for Maureen: [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md).
 
 ## Summary of findings
 
@@ -79,7 +91,36 @@ All figures with descriptions: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.
 5. **SparseSpec drops some attention-score rows** at 8B k=8 (its own default), 1.7B k=16 and 8B k=16. One-line fix;
    affected configs would need rerunning.
 
+6. **Every real run used batch 16; the SparseSpec paper used batch 256** (H100, continuous batching, CPU KV
+   offloading; arXiv 2512.01278 §5.1). At batch 16 the KV cache is a small part of each step, which is the regime
+   where sparse drafting, coverage and adaptive b help least. See "What to run next".
+
 Details and next steps: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md#7-flags-for-the-team).
+
+## What to run next
+In priority order. None of these need predictor retraining.
+
+1. **Live runs at larger batches** (top priority, ~1 night, ~40-50 GPU jobs). 1.7B at batch 32 and 64 (128 if it
+   fits) on the A100-80GB nodes. Run CoverSpec v2, vanilla, the dev-selected fixed config and SparseSpec's default
+   (k8/b5), 3 seeds each, with outputs capped at 4K tokens.
+   - Why: in simulation coverage gains 1.7-2.8% at batch 64-128 (vs 0.05% at 16), and CoverSpec's lead over the
+     best fixed config grows from +1% to +6%. The SparseSpec paper ran at batch 256. This is the test of the
+     paper's main claim.
+   - The 4K cap keeps batch 64 within GPU memory (1.7B on an A6000 holds ~320K tokens) and cuts repetition-loop
+     noise, which gets worse as lockstep batches grow.
+   - Setup: add `--batch_size` / `--max_new_tokens` options to [jobs/make_live_jobs.py](jobs/make_live_jobs.py);
+     refit the timing model with the batch 32-128 timing runs in [results_cost/](results_cost/) included
+     (as in [jobs/live_v2/cost_refit.sbatch](jobs/live_v2/cost_refit.sbatch)). No engine changes.
+2. **Seeds 1-2 for the live ablations** (k only and online α, v2; ~16 jobs). Their seed-0 differences are within
+   noise.
+3. **Engine fix (b)** (Maureen): use vanilla's decode plan on speculation-off steps (~9% overhead left), then rerun
+   CoverSpec v2 at 3 seeds. [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md).
+4. **Add a 20% budget** to the live menu for 1.7B (beats 10% at every batch size in simulation).
+5. **Calibrated oracle** (CPU only): refit the simulator's timing on same-night runs plus v2's measured live
+   overhead, check it reproduces live CoverSpec, then report the per-cycle k and b oracle as "simulated,
+   calibrated to live timing".
+6. **Later:** batch 256 like the SparseSpec paper (needs CPU KV offloading, untested with our lockstep scheduler);
+   longer-context workloads for adaptive b.
 
 ## Changes to shared code (runner, 2026-11-30)
 - **Simulator (`sim/`):** fixed a pooling bug in `experiments.py`: batch ids restart per split, so AIME 2026

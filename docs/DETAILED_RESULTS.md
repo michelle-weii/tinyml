@@ -410,15 +410,25 @@ reported was tuned on test, except the "best in hindsight" columns, which are la
 7. **The 8B model gains little from speculation** on these tasks under any method. Consider a larger model or a
    setting where speculation pays more.
 
+8. **Every real run used batch 16; the SparseSpec paper used batch 256** (H100, continuous batching, CPU KV
+   offloading; arXiv 2512.01278 §5.1; it has no batch-size sweep). Its argument is that at large batch and long
+   context the KV cache dominates each step. At batch 16 it doesn't (section 4.3), which is the regime where
+   sparse drafting, coverage and adaptive b help least, and likely why SparseSpec's default gets only 0.55-1.12x
+   here vs up to 2.13x in the paper.
+
 ## 8. Next steps
-- **Calibrated oracle** (cheap, CPU): refit the simulator's timing on same-night runs, add v2's measured per-cycle
-  live overhead, check it reproduces live CoverSpec, then report the per-cycle k and b oracle as "simulated,
-  calibrated to live timing". The best fixed config in hindsight is the measured ceiling.
-- **Seeds 1-2 for the ablations** (k only, online α), since single-seed differences are within noise.
-- **Fix (b)** in the engine, then rerun v2 at 3 seeds.
-- **Long-context / large-batch adaptive b:** worth a run only where section 4.3 says the budget matters (batch >= ~54
-  for 1.7B at 10%); needs more GPU memory than batch 16 x 16K uses now.
-- **20% budget** in the live menu for 1.7B.
+In priority order (also in the README).
+1. **Live runs at larger batches:** 1.7B at batch 32 and 64 (128 if it fits) on A100-80GB; CoverSpec v2, vanilla,
+   dev-selected fixed and SparseSpec's default, 3 seeds; outputs capped at 4K tokens so the KV fits and loops cost
+   less. Refit the timing model with `results_cost/` included. Tests the paper's main claim where section 4.4 says
+   it should show (coverage +1.7-2.8% at batch 64-128).
+2. **Seeds 1-2 for the ablations** (k only, online α), since single-seed differences are within noise.
+3. **Fix (b)** in the engine, then rerun v2 at 3 seeds.
+4. **20% budget** in the live menu for 1.7B.
+5. **Calibrated oracle** (cheap, CPU): refit the simulator's timing on same-night runs, add v2's measured per-cycle
+   live overhead, check it reproduces live CoverSpec, then report the per-cycle k and b oracle as "simulated,
+   calibrated to live timing". The best fixed config in hindsight is the measured ceiling.
+6. **Later:** batch 256 with CPU KV offloading (untested with lockstep); long-context workloads for adaptive b.
 
 ## 9. Reproducing, code changes, where things live
 - **Live table:** `python analysis/live_table.py` -> `figures/live/live_table.csv` (+ markdown on stdout).
