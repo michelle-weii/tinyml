@@ -68,6 +68,10 @@ def parse_args(argv=None):
     ap.add_argument("--live_k", type=int, nargs="+", default=[4, 8, 16], help="draft lengths the policy may pick")
     ap.add_argument("--live_b", type=float, nargs="+", default=[0.02, 0.05, 0.10], help="budgets it may pick")
     ap.add_argument("--no_k0", action="store_true", help="do not allow turning speculation off")
+    ap.add_argument("--live_v2", action="store_true",
+                    help="v2 live overhead fixes (docs/LIVE_OVERHEAD.md): k = 0 steps keep the request's cache pointer "
+                         "instead of building a throw-away one, and the policy re-decides every 4th cycle while "
+                         "speculation is off. Off by default so v1 runs (and their requeues) are unchanged.")
     args = ap.parse_args(argv)
     args.model_id = args.model_id or f"Qwen/{args.model}"
     if args.max_new_tokens < 2:
@@ -84,6 +88,8 @@ def parse_args(argv=None):
         args.cost = args.cost or os.path.join("cost", f"{args.model}.json")
         args.predictor = args.predictor or os.path.join("predictors", args.model, "full.npz")
         expected = policy_label(args.live, args.live_k, args.live_b, not args.no_k0)
+        if args.live_v2:
+            expected += "_v2"
         if args.policy and args.policy != expected:
             ap.error(f"--policy {args.policy} does not match the live settings (expected {expected})")
         args.policy, args.k, args.b = expected, None, None
@@ -150,6 +156,7 @@ def main(argv=None):
         from engine.live import LiveController
         live = LiveController(args.live, args.cost, args.predictor, draft_lengths=args.live_k,
                               budgets=args.live_b, allow_k0=not args.no_k0)
+        live.v2 = bool(args.live_v2)
     t_load = time.perf_counter()
     eng = Engine(args.model_id, args.k or 0, args.b or 0.0, max_batch=args.batch_size, max_context=max_context,
                  max_prompt=max_prompt, capacity_tokens=capacity, min_budget=args.min_budget,
@@ -166,7 +173,8 @@ def main(argv=None):
     if live is not None:
         settings.update(live=True, live_policy=args.live, live_k=sorted(args.live_k),
                         live_b=sorted(round(b, 2) for b in args.live_b), live_k0=not args.no_k0,
-                        cost_model=args.cost, predictor=args.predictor if live.predictor is not None else None)
+                        cost_model=args.cost, predictor=args.predictor if live.predictor is not None else None,
+                        live_v2=bool(args.live_v2))
 
     first_id, first_rows = next(iter(batches.items()))
     if args.warmup_tokens > 0:

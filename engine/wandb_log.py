@@ -91,7 +91,9 @@ def finish(out: str):
                 cov_5=("cov_5", "first"), cov_10=("cov_10", "first"), ctx=("context_len", "first")).reset_index()
             for c in ("cov_2", "cov_5", "cov_10"):
                 flat[f"summary/mean_{c}"] = float(cyc[c].mean())
-            covb = pd.cut(cyc[f"cov_{int(round(float(_run.config['b']) * 100))}"], np.linspace(0, 1, 11))
+            b_cfg = _run.config.get("b")
+            b_cov = float(b_cfg) if b_cfg not in (None, 0, 0.0) else 0.10   # live runs: no single b; use 10%
+            covb = pd.cut(cyc[f"cov_{int(round(b_cov * 100))}"], np.linspace(0, 1, 11))
             cva = cyc.groupby(covb, observed=True)["acc"].agg(["mean", "size"]).reset_index()
             cva["cov_bin"] = cva.iloc[:, 0].astype(str)
             _run.log({"tables/accepted_vs_coverage": wandb.Table(dataframe=cva[["cov_bin", "mean", "size"]])})

@@ -164,6 +164,7 @@ class _Lockstep:
         self._rows = None
         self._log_only = 0.0          # seconds of logging-only work in this pass (live timing)
         self._after_plain = False     # live: the last cycle was a k = 0 step
+        self._k0_streak = 0           # live v2: consecutive k = 0 cycles since the last decision
 
     # all requests of the batch at once, never refilled
     def admit_requests(self, pending_requests: List[Request]) -> None:
@@ -307,7 +308,41 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
         return super().verify_outputs(request, output_token_ids, **kwargs)
 
     def update_requests(self, token_indptr, gen_ids, gen_probs, input_metadata):
+        live = getattr(self.eng, "live", None)
+        if live is not None and getattr(live, "v2", False) and self._iter_kind == S.NORMAL:
+            return self._timed_update(self._plain_update_v2, token_indptr, gen_ids, gen_probs, input_metadata)
         return self._timed_update(super().update_requests, token_indptr, gen_ids, gen_probs, input_metadata)
+
+    def _plain_update_v2(self, *args):
+        """Live v2 k = 0 step. After a NORMAL step SparseSpec builds a fresh drafting pointer per request with a
+        cold-start selection (`from_kv_cache`), which v1 then throws away to restore the request's own pointer.
+        v2 hands SparseSpec the request's own pointer back and skips that pointer's selection update, so the
+        result is the same as v1 without the throw-away work (docs/LIVE_OVERHEAD.md, fix (a))."""
+        cls = self.spec_cache_class
+        had_from = "from_kv_cache" in cls.__dict__
+        had_disp = "dispatch_update_selected_indices" in cls.__dict__
+        saved_from = cls.__dict__.get("from_kv_cache")
+        saved_disp = cls.__dict__.get("dispatch_update_selected_indices")
+        orig_disp = cls.dispatch_update_selected_indices
+
+        def keep_pointer(ptr, **_):
+            return ptr, {"cs_keep": True}
+
+        def dispatch(**kw):
+            metas = [m for m in kw["selected_indices_metadatas"] if not m.get("cs_keep")]
+            return orig_disp(**dict(kw, selected_indices_metadatas=metas))
+
+        cls.from_kv_cache = staticmethod(keep_pointer)
+        cls.dispatch_update_selected_indices = staticmethod(dispatch)
+        try:
+            return SpecScheduler.update_requests(self, *args)
+        finally:
+            for name, had, saved in (("from_kv_cache", had_from, saved_from),
+                                     ("dispatch_update_selected_indices", had_disp, saved_disp)):
+                if had:
+                    setattr(cls, name, saved)
+                else:
+                    delattr(cls, name)
 
     def _before_update(self, token_indptr, gen_ids, gen_probs, input_metadata):
         reqs = list(enumerate(self.active_requests))
@@ -424,7 +459,14 @@ class LockstepSpecScheduler(_Lockstep, SpecScheduler):
             pid = r.prompt_id
             cov = outcomes[pid].next_coverage if k_done else None
             live.update(pid, self.rec.context_len(pid), cov, projected.get(id(r)))
+        if getattr(live, "v2", False) and k_done == 0:
+            self._k0_streak = getattr(self, "_k0_streak", 0) + 1
+            if self._k0_streak % 4:                  # v2 fix (c): stay off, re-decide every 4th k = 0 cycle
+                self._apply_plan(0, {}, survivors, input_metadata)
+                return
         k_next, budgets = live.decide([r.prompt_id for _, r, _ in survivors])
+        if k_next:
+            self._k0_streak = 0
         self._apply_plan(k_next, budgets, survivors, input_metadata)
 
     def _apply_plan(self, k_next, budgets, survivors, input_metadata):
