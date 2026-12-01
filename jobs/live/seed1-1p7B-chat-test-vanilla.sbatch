@@ -1,0 +1,18 @@
+#!/bin/bash
+#SBATCH --job-name=seed1-1p7B-chat-test-vanilla
+#SBATCH --partition=long,standard
+#SBATCH --gres=gpu:a6000:1
+#SBATCH --cpus-per-task=8
+#SBATCH --mem=64G
+#SBATCH --time=6:00:00
+#SBATCH --requeue
+#SBATCH --open-mode=append
+#SBATCH --output=/data/cl/u/mjwei/tinyml/jobs/logs/%x.out
+set -eo pipefail
+cd /data/cl/u/mjwei/tinyml
+source engine/env.sh
+echo "host $(hostname)  arch $CUDA_ARCH  job $SLURM_JOB_ID  restart $SLURM_RESTART_COUNT"
+[ -f "results/Qwen3-1.7B/chat/vanilla/seed1/test/DONE" ] && echo "already done: results/Qwen3-1.7B/chat/vanilla/seed1/test" || \
+python -m engine.run --policy vanilla --k 0 --b 0.0 --model Qwen3-1.7B --model_id Qwen/Qwen3-1.7B --workload chat --split test \
+    --prompts data/chat_test.jsonl --seed 1 --batch_size 16 --max_new_tokens 16384 \
+    --max_prompts 0 --out results/Qwen3-1.7B/chat/vanilla/seed1/test
