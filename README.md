@@ -1,47 +1,60 @@
 # CoverSpec
 
 Adaptive draft length k and KV budget b for SparseSpec, chosen per cycle by a small learned predictor
-that can use attention coverage. Evaluated in a replay simulator built from logged runs.
+that can use attention coverage. Evaluated live on GPU (the engine switches k and b every cycle) and in a
+replay simulator built from logged runs.
 
 > [!WARNING]
-> **All CoverSpec numbers below are simulated, not measured.** The engine runs one fixed (k, b) per run
-> and cannot switch during generation yet. CoverSpec's speedups come from replaying logs of real
-> fixed-config GPU runs (the simulator matches real fixed-config runs within 1-4%); **no live CoverSpec
-> run exists.**
->
-> **What these numbers do NOT include:**
-> 1. **The cost of choosing the configuration.** Running the predictor every cycle to pick (k, b) takes time
->    that is not counted (`engine/time_predictor.py` would measure it; not run yet).
-> 2. **The cost of switching.** The simulator assumes k and b can change every cycle for free. That is
->    **not implemented** in the engine, and a real implementation may add overhead (different kernels and
->    CUDA graphs per k, rebuilding the sparse index selection per b) that shrinks the gain or makes
->    CoverSpec **slower than vanilla**.
->
-> Until a live run exists, treat these as upper-bound estimates, not demonstrated speedups.
-> See [what live switching takes](docs/DETAILED_RESULTS.md#live-switching-what-it-takes).
+> **Two kinds of numbers.** *Live* = real GPU runs where the engine switches k and b every cycle, with every cost
+> counted (predictor, coverage, switching). *Simulated* = replays of logged fixed-config runs, without predictor or
+> switching costs. **Report the live numbers**; use simulated ones only for what live can't measure (oracles,
+> bigger batches, other budgets).
 
-**Details:** [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md) (full tables, data splits, how the simulator works, all flags) ·
+📄 **Full results: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md)**: all tables, per-seed numbers, ablations,
+what the policy chose, regime analysis, data splits, flags and next steps. Engine overhead: [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md) ·
 **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
-## Results so far (SIMULATED, seed 0, held-out test prompts)
+## Summary of findings
 
-Speedup over vanilla decoding, geometric mean over chat, code and math:
+**Headline (live, speedup over vanilla, geomean over math, code and chat, 3 seeds each side):**
 
-| | Qwen3-1.7B | Qwen3-8B |
-|---|---|---|
-| oracle (upper bound) | 1.39x | 1.14x |
-| **CoverSpec** | **1.16x** | **1.05x** |
-| CoverSpec without the coverage input | 1.15x | 1.05x |
-| best single fixed (k, b) | 0.90x | 0.89x |
-| SparseSpec default (k=8, b=5%) | 0.80x | 0.77x |
+| | CoverSpec v1 | **CoverSpec v2** | fixed config chosen on dev |
+|---|---|---|---|
+| Qwen3-1.7B | 1.14x | **1.15x** | 1.08x |
+| Qwen3-8B | 0.90x | **0.93x** | 0.84x |
 
-- **Adaptive k/b works:** 1.24-1.25x on code/math for 1.7B (1.34x on AIME 2026), and it learns to turn
-  speculation off on chat, where every fixed config is slower than vanilla.
-- **Coverage adds ~nothing:** the predictor without it scores the same. The gain comes from the
-  learned predictor and the option to switch speculation off.
+v1 = live mode as first written; v2 = with overhead fixes and a timing model refit on same-night runs
+([details](docs/DETAILED_RESULTS.md#3-live-overhead-v1-vs-v2)). Per-workload table: [section 2.3](docs/DETAILED_RESULTS.md#23-per-workload-mean-over-3-seeds-range-in-brackets).
+
+1. **Live CoverSpec beats the fair fixed baseline.** v2 wins on 1.7B AIME 2026 (1.38x vs 1.32x), code (1.33x vs
+   1.26x) and chat (1.01x vs 0.88x) and on 8B chat (0.78x vs 0.58x); it ties on 1.7B math and 8B math/code and
+   loses on 8B AIME 2026 (1.02x vs 1.06x).
+2. **Most of the gain comes from turning speculation off (k = 0) at the right time.** The policy keeps it off in
+   41-45% of cycles on 1.7B math/code, 70-76% on 8B and ~90-100% on chat. Every fixed config is slower than vanilla
+   on chat; CoverSpec isn't, or much less so.
+3. **Adapting k matters; adapting b barely does at batch 16.** Live, k only ties full CoverSpec (v2) or beats it (v1,
+   where each b switch costs a PillarAttn re-selection). KV reads are a small part of a draft step until ~54 (1.7B)
+   or ~175 (8B) requests of 8K context.
+4. **Coverage adds ~nothing at batch 16** (simulated; no live no-coverage run yet). In simulation it starts to help at batch 64-128
+   (+1-3%), where the budget matters. This is the paper's central claim: needs a decision ([flags](docs/DETAILED_RESULTS.md#7-flags-for-the-team)).
+5. **A simple rule nearly matches CoverSpec in simulation:** a fixed config per workload, with speculation off while
+   the batch's total context is below a dev-tuned threshold, gets 1.18x vs CoverSpec's 1.19x (1.7B).
+6. **The per-cycle oracle's big gains (1.43x on 1.7B) are mostly hindsight.** 97-99% of acceptance variance is
+   within a request and cycle-to-cycle autocorrelation is ~0.03, so there's little predictable structure to adapt to.
+7. **The learned predictor beats online α** on 1.7B AIME 2026 and code (+14-17%) and on 8B (+4-7%), at seed 0.
+8. **Live overhead:** v2 halves the cost of a speculation-off step (19% -> 9% slower than vanilla); the rest is
+   PillarAttn attention planning (not fixed yet). Simulation overstated v1 by 2-15%; v2 closes most of that gap.
+9. **The 8B model gains little from speculation** on these tasks with any method (best ~1.05x).
+10. **Single runs are noisy** (~15%, from repetition loops under lockstep batching), so every number is paired with
+    vanilla at the same seed and averaged over 3 seeds. Picking the best seed would report luck.
 
 ## Figures
-Speedup per workload (bars simulated, ◆ measured):
+When adapting pays off (simulated): coverage's gain vs batch size, and how fine-grained the choice needs to be.
+
+![coverage vs batch](figures/batch_regime/fig_coverage_vs_batch.png)
+![granularity, Qwen3-1.7B](figures/granularity/fig_granularity_Qwen3-1.7B.png)
+
+Stage 1-4 simulated speedup per workload (bars simulated, ◆ measured fixed configs):
 
 ![main result, Qwen3-1.7B](figures/sim/fig_main_Qwen3-1.7B.png)
 ![main result, Qwen3-8B](figures/sim/fig_main_Qwen3-8B.png)
@@ -54,39 +67,80 @@ Ablations (CoverSpec vs no coverage, single α, prompt-only, ...):
 More: fixed-config heatmaps ([1.7B](figures/sim/fig_heatmap_Qwen3-1.7B.png), [8B](figures/sim/fig_heatmap_Qwen3-8B.png)),
 fraction of oracle ([1.7B](figures/sim/fig_fraction_of_oracle_Qwen3-1.7B.png), [8B](figures/sim/fig_fraction_of_oracle_Qwen3-8B.png)),
 [simulator check](figures/sim/fig_predicted_vs_measured.png). PDFs and CSVs in [figures/sim/](figures/sim/).
+All figures with descriptions: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md#54-figures).
 
 ## Flags for the team
-0. **CoverSpec has only been simulated**, excluding predictor overhead and assuming free per-cycle switching
-   (not implemented; could be slower than vanilla). A live engine run is needed to claim real speedups. **Switching k (including k = 0, speculation off) is the part worth building:**
-   in simulation, adapting k alone gets nearly all of CoverSpec's gain, while adapting b alone still loses
-   to vanilla on chat and on 8B. Cheapest live demo: switch between k = 8 and k = 0 per cycle
-   ([details](docs/DETAILED_RESULTS.md#live-switching-what-it-takes)). Engine owner's call (Maureen).
-1. **Coverage, the paper's central claim, doesn't help yet.** Needs a decision.
-2. **Use simulated numbers, not measured ones.** Repetition loops (Qwen3 repeating text to the 16K cap)
-   make measured fixed-config throughput mostly luck under lockstep batching.
-3. **SparseSpec drops some attention-score rows** at 8B k=8 (its own default), 1.7B k=16 and 8B k=16.
-   One-line fix, but those configs would need rerunning. Maureen's call.
-4. **Not run yet:** extra seeds (error bars), batch-size sweep, predictor timing.
+1. **Coverage adds ~nothing at batch 16.** Reframe as a large-batch result, find a stronger signal, or report it as
+   a negative ablation. Needs a team decision.
+2. **Add the simple dev-tuned rule as a baseline** and say what CoverSpec adds over it.
+3. **Engine (Maureen):** ~9% overhead left on speculation-off steps (fix (b)); the policy ignores the cost of
+   switching b (fix (g)). See [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md).
+4. **Add a 20% budget** for 1.7B: it beats 10% at every batch size in simulation.
+5. **SparseSpec drops some attention-score rows** at 8B k=8 (its own default), 1.7B k=16 and 8B k=16. One-line fix;
+   affected configs would need rerunning.
 
-Details on each: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md#flags-for-the-team).
+Details and next steps: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md#7-flags-for-the-team).
 
 ## Changes to shared code (runner, 2026-11-30)
 - **Simulator (`sim/`):** fixed a pooling bug in `experiments.py`: batch ids restart per split, so AIME 2026
   batches overwrote math test batches in `summary.csv`, `geomean.csv` and the bar charts (effect <= 0.01).
-  `figures.py` now also writes a PNG next to each PDF. The committed figures predate the fix; rerun
-  `sbatch jobs/sim_all.sbatch` to regenerate them (~30-45 min, CPU).
-- **Engine (`engine/`):** uv install, SparseSpec EOS fix, float32 coverage, A6000 and NFS kernel fixes,
+  `figures.py` now also writes a PNG next to each PDF. Figures regenerated with the fix (2026-12-01).
+- **Engine (`engine/`):** `--live_v2` overhead fixes (2026-12-01, off by default; [details](docs/LIVE_OVERHEAD.md)), uv install, SparseSpec EOS fix, float32 coverage, A6000 and NFS kernel fixes,
   W&B logging. List in [jobs/OVERNIGHT_NOTES.md](jobs/OVERNIGHT_NOTES.md).
 
-## Repo map
+## Where everything is
+
+**Docs**
 | | |
 |---|---|
-| `engine/` | SparseSpec + lockstep logging, coverage export. Install: `bash engine/install.sh` (uv) |
+| [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md) | all results, tables, flags, next steps |
+| [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md) | live-mode overhead and timing-model problems, fixes (a)-(g), v1 vs v2 A/B (for Maureen) |
+| [jobs/OVERNIGHT_NOTES.md](jobs/OVERNIGHT_NOTES.md) | engine fixes and the night-1 log |
+| [jobs/regime/README.md](jobs/regime/README.md) | Maureen's regime experiments: what each job and analysis answers |
+| [sim/README.md](sim/README.md) | how the simulator works |
+
+**Figures and tables** (PNG/PDF plus a CSV of the plotted numbers)
+| folder | what | made by |
+|---|---|---|
+| [figures/live/](figures/live/) | [live_table.csv](figures/live/live_table.csv) (all live speedups), [live_vs_sim.csv](figures/live/live_vs_sim.csv), per-cycle demo plots ([math](figures/live/fig_demo_Qwen3-1.7B_math_live_coverspec_seed0_test.png), [chat](figures/live/fig_demo_Qwen3-1.7B_chat_live_coverspec_seed0_test.png)) | [analysis/live_table.py](analysis/live_table.py), [jobs/live/tables.sbatch](jobs/live/tables.sbatch) |
+| [figures/sim/](figures/sim/) | stage 1-4 simulated results, ablations, heatmaps, [best_fixed.json](figures/sim/best_fixed.json) (dev-selected fixed configs) | `sim/run_all.py` |
+| [figures/granularity/](figures/granularity/) | best choice per workload / batch / request / cycle; simple rule ([1.7B](figures/granularity/fig_granularity_Qwen3-1.7B.png), [8B](figures/granularity/fig_granularity_Qwen3-8B.png)) | `sim/granularity.py` |
+| [figures/acceptance_structure/](figures/acceptance_structure/) | acceptance variance split and autocorrelation ([variance](figures/acceptance_structure/fig_acceptance_variance.png), [autocorr](figures/acceptance_structure/fig_acceptance_autocorr.png)) | `sim/acceptance_structure.py` |
+| [figures/crossover/](figures/crossover/) | when KV reads rival weight reads ([plot](figures/crossover/fig_crossover.png)) | `sim/crossover.py` |
+| [figures/batch_regime/](figures/batch_regime/) | batch 16-128 replay, coverage vs batch, best budget ([1.7B](figures/batch_regime/fig_batch_speedup_Qwen3-1.7B.png), [8B](figures/batch_regime/fig_batch_speedup_Qwen3-8B.png), [budget](figures/batch_regime/fig_best_budget.png)) | `sim/batch_regime.py` |
+| [figures/whatif/](figures/whatif/) | would coverage matter if KV reads cost 2-8x more? ([coverage](figures/whatif/fig_whatif_coverage.png), [1.7B](figures/whatif/fig_whatif_speedup_Qwen3-1.7B.png), [8B](figures/whatif/fig_whatif_speedup_Qwen3-8B.png)) | `sim/whatif_kv.py` |
+| [figures/robustness/](figures/robustness/) | simulated results without capped requests / with other reference runs ([1.7B](figures/robustness/fig_robustness_Qwen3-1.7B.png), [8B](figures/robustness/fig_robustness_Qwen3-8B.png)) | `sim/robustness.py` |
+| [figures/latency/](figures/latency/) | per-token latency, mean and p99 ([plot](figures/latency/fig_latency.png)) | `sim/latency.py` |
+| [figures/analysis/](figures/analysis/) | acceptance by position, coverage vs acceptance, seen vs unseen, speedup by context (PDF) | `analysis/figures.py` |
+| [figures/preliminary/](figures/preliminary/) | early regime answers from summaries only ([README](figures/preliminary/README.md)) | `sim/preliminary.py` |
+
+**Run results** (committed: `summary.json` + `run_meta.json` per run; per-position logs only on `/data/cl/u/mjwei/tinyml`)
+| folder | what |
+|---|---|
+| [results/](results/) | fixed-config and vanilla runs (train/dev/test), vanilla seeds 1-2 |
+| [results_live/](results_live/) | live CoverSpec v1 and v2 (3 seeds), k-only, b-only, online α |
+| [results_control/](results_control/) | same-night fixed baselines (dev-selected config at 3 seeds, others at seed 0) |
+| [results_grid/](results_grid/) | fixed runs at 1/20/30% budgets (regime) |
+| [results_cost/](results_cost/) | timing runs at batch 32/64/128 (regime) |
+| [cost/](cost/), [cost_v2/](cost_v2/) | timing models used by live mode (v1, and v2 refit on same-night runs) |
+
+**Jobs and scripts**
+| | |
+|---|---|
+| [jobs/live/](jobs/live/) | live v1 runs, seeds ([submit_seeds.sh](jobs/live/submit_seeds.sh)), same-night controls ([submit_controls.sh](jobs/live/submit_controls.sh), [submit_fixed_seeds.sh](jobs/live/submit_fixed_seeds.sh)), [profiling](jobs/live/profile_live.sbatch), [debug](jobs/live/debug2_Qwen3-1p7B.sbatch), [v2 test](jobs/live/test_v2.sbatch) |
+| [jobs/live_v2/](jobs/live_v2/) | 40 v2 runs ([submit.sh](jobs/live_v2/submit.sh)), [timing refit](jobs/live_v2/cost_refit.sbatch), [same-GPU A/B](jobs/live_v2/ab_test.sbatch) |
+| [jobs/regime/](jobs/regime/) | budget-grid, timing and lockstep-penalty runs; [analysis.sbatch](jobs/regime/analysis.sbatch) |
+| [jobs/make_live_jobs.py](jobs/make_live_jobs.py) | generates `jobs/live/` |
+| [jobs/watchdog_tonight.sh](jobs/watchdog_tonight.sh) | overnight retry loop (resubmits failed jobs) |
+| [analysis/live_table.py](analysis/live_table.py) | builds the live results table |
+
+**Code**
+| | |
+|---|---|
+| `engine/` | SparseSpec + lockstep logging, coverage export, live mode (`live.py`, `--live_v2`). Install: `bash engine/install.sh` (uv) |
 | `analysis/` | data, log checker, Slurm job generation (Sophia, below) |
-| `predictor/` | predictor training (Rachel) |
-| `sim/` | replay simulator, policies, figures (Anne) |
-| `jobs/` | Slurm templates, job scripts, watchdog, [overnight notes](jobs/OVERNIGHT_NOTES.md) |
-| `results/`, `processed/`, `predictors/`, `figures/sim/` | committed summaries; bulk logs (42 GB) are on `/data/cl/u/mjwei/tinyml` |
+| `predictor/` | predictor training (Rachel); trained models in `predictors/` |
+| `sim/` | replay simulator, policies, regime analyses, figures (Anne, Maureen) |
 
 ---
 
