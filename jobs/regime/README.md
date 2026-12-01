@@ -8,7 +8,7 @@ Six experiments. Four need no new GPU runs; two add GPU runs. All are generated 
 ```bash
 python jobs/make_regime_jobs.py
 sbatch jobs/regime/debug.sbatch          # ~15 min, 1 A6000: tests the two new GPU paths; check it prints REGIME DEBUG OK
-bash jobs/regime/submit.sh               # 36 budget-grid jobs + 6 timing jobs, then analysis.sbatch after them
+bash jobs/regime/submit.sh               # 36 budget-grid + 6 timing + 2 lockstep-penalty jobs, then analysis.sbatch after them
 sbatch jobs/regime/analysis.sbatch       # optional, right away: preliminary results from results/ only
 ```
 
@@ -22,6 +22,7 @@ Those answer the main question; the 1% and k=4 runs are lower priority.
 | jobs | what | output | time |
 |---|---|---|---|
 | `grid-<model>-<workload>-fixed_k{4,8}_b{1,20,30}` (36) | fixed runs at budgets outside 2/5/10%, batch 16, test split | `results_grid/` | like a test-sweep run (~0.5–1 h) |
+| `lockstep-<model>` (2) | SparseSpec's own scheduler vs our lockstep on 32 math prompts, k8/b5 and vanilla; prints tok/s for each. Gives the lockstep penalty for the paper | `results_lockstep/` | ~1–2 h |
 | `cost-<model>-bs{32,64,128}` (6) | timing runs at larger batches, math train prompts, short outputs so the KV fits | `results_cost/` | ~30–60 min each |
 
 - These runs are kept out of `results/` so the main tables don't change (`engine.run` refuses

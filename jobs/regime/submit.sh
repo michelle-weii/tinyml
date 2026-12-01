@@ -44,6 +44,8 @@ ids=()
 [ -f "results_cost/Qwen3-8B/math/fixed_k16_b10/seed0/train_bs32/DONE" ] || ids+=($(sbatch --parsable "jobs/regime/cost-8B-bs32.sbatch"))
 [ -f "results_cost/Qwen3-8B/math/fixed_k16_b10/seed0/train_bs64/DONE" ] || ids+=($(sbatch --parsable "jobs/regime/cost-8B-bs64.sbatch"))
 [ -f "results_cost/Qwen3-8B/math/fixed_k16_b10/seed0/train_bs128/DONE" ] || ids+=($(sbatch --parsable "jobs/regime/cost-8B-bs128.sbatch"))
+ids+=($(sbatch --parsable "jobs/regime/lockstep-1p7B.sbatch"))
+ids+=($(sbatch --parsable "jobs/regime/lockstep-8B.sbatch"))
 dep=""; [ ${#ids[@]} -gt 0 ] && dep="--dependency=afterany:$(IFS=:; echo "${ids[*]}")"
 sbatch $dep jobs/regime/analysis.sbatch
 echo "submitted ${#ids[@]} GPU jobs; analysis.sbatch queued after them"

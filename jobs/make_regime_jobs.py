@@ -7,6 +7,7 @@ GPU (same headers as the test sweep):
             into results_grid/ (kept out of results/ so the main tables do not change)
   cost-*    exp. 2-3: timing runs at batch 32, 64, 128 on math train prompts (short outputs so the KV
             fits), into results_cost/; only their cycle times are used
+  lockstep-* SparseSpec's own scheduler vs our lockstep (32 math prompts, k8/b5 and vanilla): the lockstep penalty
   debug     10 minutes: one extra-budget run and one batch-32 run on 4-32 prompts; run this first
 CPU:
   analysis.sbatch   exp. 1, 2, 3+4, 5, 6 -> figures/{granularity,crossover,batch_regime,acceptance_structure}/
@@ -82,6 +83,23 @@ def main():
             open(os.path.join(d, name + ".sbatch"), "w").write(body)
             submit.append(f'[ -f "{outs[-1]}/DONE" ] || ids+=($(sbatch --parsable "jobs/regime/{name}.sbatch"))')
             n += 1
+    # lockstep penalty: SparseSpec's own scheduler vs our lockstep, same prompts, k8/b5 and vanilla
+    for model in MODELS:
+        name = f"lockstep-{MODELS[model]}"
+        body = header(model, name, "3:00:00")
+        for k, b in [(8, 0.05), (0, 0.0)]:
+            for schedule in ("stock", "lockstep"):
+                out = f"results_lockstep/{model}/math/{policy(k, b)}/seed0/{schedule}"
+                body += (f'[ -f "{out}/DONE" ] || [ -f "{out}/stock_summary.json" ] || \\\n'
+                         f"python -m engine.run --model {model} --model_id Qwen/{model} --workload math --split test \\\n"
+                         f"    --prompts data/math_test.jsonl --k {k} --b {b} --seed 0 --batch_size 16 --max_prompts 32 \\\n"
+                         f"    --max_new_tokens 16384 --schedule {schedule} --out {out} || echo \"FAILED: {out}\"\n")
+        body += ("python - <<'PY'\nimport json, glob\n"
+                 "for f in sorted(glob.glob('results_lockstep/*/math/*/seed0/*/*summary.json')):\n"
+                 "    print(f, round(json.load(open(f)).get('tok_per_s_wall', float('nan')), 1))\nPY\n")
+        open(os.path.join(d, name + ".sbatch"), "w").write(body)
+        submit.append(f'ids+=($(sbatch --parsable "jobs/regime/{name}.sbatch"))')
+        n += 1
     submit += ['dep=""; [ ${#ids[@]} -gt 0 ] && dep="--dependency=afterany:$(IFS=:; echo "${ids[*]}")"',
                'sbatch $dep jobs/regime/analysis.sbatch',
                'echo "submitted ${#ids[@]} GPU jobs; analysis.sbatch queued after them"']
