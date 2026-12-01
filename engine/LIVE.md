@@ -52,7 +52,7 @@ python -m engine.demo_live results_live/Qwen3-1.7B/chat/live_coverspec/seed0/tes
 sbatch jobs/extras.sbatch
 ```
 Per-token latency (`figures/latency/`), the KV-read-cost what-if for coverage (`figures/whatif/`),
-robustness variants (`figures/robustness/`: no repetition loops, other reference runs), and Person 3's
+robustness variants (`figures/robustness/`: requests that hit the 16K cap left out, other reference runs), and Person 3's
 signal figures (`figures/analysis/`). Commit those folders.
 
 ## How it works (for the system section)

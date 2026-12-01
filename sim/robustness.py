@@ -4,8 +4,9 @@
 
 Reruns the key policies under variants that each remove one assumption:
   baseline          as in run_all (coverage and hidden states from the k8/b5 run)
-  no_loops          requests that hit the 16K cap in any logged config are left out (Qwen3's
-                    repetition loops; they keep a whole lockstep batch running alone)
+  no_capped         requests that hit the 16K cap in any logged config are left out. Not only repetition
+                    loops: 30-50% of math/code requests reach the cap (long reasoning), so this variant
+                    asks whether the result holds on the requests that finish on their own
   ref_k4_b10        coverage and hidden states taken from the k4/b10 run instead of k8/b5
   ref_k16_b5        ... from the k16/b5 run
 If the ranking of policies and the speedups barely move, the results do not hinge on those choices.
@@ -29,9 +30,9 @@ from .subset import geomean_table, run_subset  # noqa: E402
 POLICIES = ["coverspec", "ablate_no_coverage", "online_alpha", "fixed_k8_b5", "oracle"]
 LABELS = {"coverspec": "CoverSpec", "ablate_no_coverage": "No coverage", "online_alpha": "Online α",
           "fixed_k8_b5": "SparseSpec default", "oracle": "Oracle"}
-VARIANTS = [("baseline", None, False), ("no_loops", None, True), ("ref_k4_b10", (4, 0.1), False),
+VARIANTS = [("baseline", None, False), ("no_capped", None, True), ("ref_k4_b10", (4, 0.1), False),
             ("ref_k16_b5", (16, 0.05), False)]
-VARIANT_STYLE = {"baseline": ("#257de0", "o"), "no_loops": ("#f47230", "s"), "ref_k4_b10": ("#00b894", "^"),
+VARIANT_STYLE = {"baseline": ("#257de0", "o"), "no_capped": ("#f47230", "s"), "ref_k4_b10": ("#00b894", "^"),
                  "ref_k16_b5": ("#f2a600", "D")}
 plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False, "figure.dpi": 150})
 
@@ -50,7 +51,7 @@ def main():
     ap.add_argument("--split", nargs="+", default=["test", "test_unseen"])
     ap.add_argument("--models", nargs="*", default=None)
     ap.add_argument("--min-budget", type=int, default=32)
-    ap.add_argument("--loop-threshold", type=int, default=16000, help="output tokens counted as a loop to the cap")
+    ap.add_argument("--loop-threshold", type=int, default=16000, help="output tokens counted as hitting the cap")
     ap.add_argument("--out", default="figures/robustness")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -60,7 +61,7 @@ def main():
     loops = loop_requests(index, args.loop_threshold)
     n_loops = sum(len(v) for v in loops.values())
     n_all = sum(len(r) for g in index.groups.values() for r in g.batches.values())
-    print(f"repetition loops (>= {args.loop_threshold} tokens in any config): {n_loops} of {n_all} requests")
+    print(f"requests at the cap (>= {args.loop_threshold} tokens in any config): {n_loops} of {n_all}")
     tables = []
     for name, reference, drop_loops in VARIANTS:
         print(f"variant {name}")

@@ -1,0 +1,7 @@
+model,workload,capped,requests,capped_share
+Qwen3-1.7B,chat,13,1000,0.013
+Qwen3-1.7B,code,515,1000,0.515
+Qwen3-1.7B,math,737,1900,0.38789473684210524
+Qwen3-8B,chat,1,1000,0.001
+Qwen3-8B,code,442,1000,0.442
+Qwen3-8B,math,578,1900,0.3042105263157895

@@ -9,7 +9,7 @@
 # Extra analyses on the existing test logs (CPU work; header copied from sim_all.sbatch).
 #   1. figures/latency/     per-token latency mean / p99 per policy (from figures/sim, seconds)
 #   2. figures/whatif/      KV-read cost x1,2,4,8 counterfactual: when does coverage matter?  (~1-2 h)
-#   3. figures/robustness/  no repetition loops; other reference runs                         (~1-1.5 h)
+#   3. figures/robustness/  no capped requests; other reference runs                          (~1-1.5 h)
 #   4. figures/analysis/    Person 3's signal figures (coverage vs acceptance, by context length)
 set -eo pipefail
 cd /data/cl/u/mjwei/tinyml

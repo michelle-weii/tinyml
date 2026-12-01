@@ -1,0 +1,31 @@
+model,level,knobs,geomean_speedup,choice,share_of_oracle_gain
+Qwen3-1.7B,one setting for all,k+b,1.0,vanilla,0.0
+Qwen3-1.7B,per workload,k+b,1.1341073359972247,chat: vanilla; code: fixed_k4_b10; math: fixed_k4_b10,0.337928368399095
+Qwen3-1.7B,one setting for all,k only (b=10%),1.0,vanilla,0.0
+Qwen3-1.7B,per workload,k only (b=10%),1.1341073359972247,chat: vanilla; code: fixed_k4_b10; math: fixed_k4_b10,0.337928368399095
+Qwen3-1.7B,one setting for all,"b only (k per workload: {'chat': 'k4', 'code': 'k4', 'math': 'k4'})",0.9419893253645143,b10,-0.1461773323847559
+Qwen3-1.7B,per workload,b only,0.9786148478365001,chat: fixed_k4_b2; code: fixed_k4_b10; math: fixed_k4_b10,-0.053887056400310954
+Qwen3-1.7B,per cycle (oracle),k+b,1.3968513701070615,,1.0
+Qwen3-1.7B,deployable,coverspec,1.1590645389805632,,0.4008164037272976
+Qwen3-1.7B,deployable,ablate_no_coverage,1.1575855299103168,,0.39708954480314335
+Qwen3-1.7B,deployable,ablate_prompt_only,1.1534299839651707,,0.3866182543952885
+Qwen3-1.7B,deployable,ablate_draft_only,1.1416544393888204,,0.35694582420266113
+Qwen3-1.7B,deployable,online_alpha,1.0881708156658192,,0.22217591347116353
+Qwen3-1.7B,deployable,ablate_no_k0,0.945838808180973,,-0.13647727058222212
+Qwen3-1.7B,deployable,best_fixed,0.901845033757583,,-0.24733432623890667
+Qwen3-1.7B,deployable,fixed_k8_b5,0.8047642647848919,,-0.49196185252538727
+Qwen3-8B,one setting for all,k+b,1.0,vanilla,0.0
+Qwen3-8B,per workload,k+b,1.015040674313675,chat: vanilla; code: fixed_k4_b10; math: fixed_k4_b10,0.10422404880791622
+Qwen3-8B,one setting for all,k only (b=10%),1.0,vanilla,0.0
+Qwen3-8B,per workload,k only (b=10%),1.015040674313675,chat: vanilla; code: fixed_k4_b10; math: fixed_k4_b10,0.10422404880791622
+Qwen3-8B,one setting for all,"b only (k per workload: {'chat': 'k4', 'code': 'k4', 'math': 'k4'})",0.9207833113485661,b10,-0.5489304436904067
+Qwen3-8B,per workload,b only,0.9266433505280993,chat: fixed_k4_b5; code: fixed_k4_b10; math: fixed_k4_b10,-0.5083234205791707
+Qwen3-8B,per cycle (oracle),k+b,1.1443109770317488,,1.0
+Qwen3-8B,deployable,coverspec,1.0471906769278068,,0.3270068424346174
+Qwen3-8B,deployable,ablate_no_coverage,1.0463625993827523,,0.3212686958148197
+Qwen3-8B,deployable,ablate_prompt_only,1.0394618227515624,,0.2734499035570988
+Qwen3-8B,deployable,ablate_draft_only,1.0394686320816897,,0.27349708867265526
+Qwen3-8B,deployable,online_alpha,1.0,,0.0
+Qwen3-8B,deployable,ablate_no_k0,0.9263170321230195,,-0.510584637374952
+Qwen3-8B,deployable,best_fixed,0.8955447555734031,,-0.7238205060701413
+Qwen3-8B,deployable,fixed_k8_b5,0.7751682338241612,,-1.5579671817090894
