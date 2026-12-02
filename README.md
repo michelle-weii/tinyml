@@ -34,6 +34,10 @@ the test prompts. It uses only how long steps take, not which tokens were accept
 4. **A one-line rule does as well as the learned predictor** (1.18x vs 1.15x, a tie given the noise). CoverSpec learned nearly the
    same on/off point by itself. Coverage and adapting b on top of k add at most a few percent, which we can't tell from noise.
 
+**Poster panels sized for one column:** [poster_table](figures/a6000/poster_table.png) and [poster_why](figures/a6000/poster_why.png) (PNG and
+PDF). Both use the like-for-like numbers (CoverSpec 1.16x, best fixed 1.07x, simple rule 1.19x, AIME 2026 1.41x), so the poster text
+should too. The table below and the list above use the directly measured numbers (1.15x, 1.08x, 1.18x, 1.38x). Don't mix the two sets.
+
 ### Speedup over vanilla
 <!-- TABLE: figures/a6000/table.md, from: python analysis/gpu_results.py a6000 -->
 | method | math | AIME 2026 | code | chat | average¹ | average, like-for-like² |
