@@ -43,3 +43,35 @@ jobs/STATUS_TONIGHT.md
 results_live_test_v2/
 cost_tonight_tree/
 results_ab/
+results_bs16_a100/**
+!results_bs16_a100/**/
+!results_bs16_a100/**/summary.json
+!results_bs16_a100/**/run_meta.json
+results_bs32/**
+!results_bs32/**/
+!results_bs32/**/summary.json
+!results_bs32/**/run_meta.json
+results_bs64/**
+!results_bs64/**/
+!results_bs64/**/summary.json
+!results_bs64/**/run_meta.json
+results_bs128/**
+!results_bs128/**/
+!results_bs128/**/summary.json
+!results_bs128/**/run_meta.json
+results_cost_a100/**
+!results_cost_a100/**/
+!results_cost_a100/**/summary.json
+!results_cost_a100/**/run_meta.json
+results_bigbatch_debug/
+# 1.7B batch-16 runs redone on the A100 (runner, 2026-12-02)
+a100/results*/**
+!a100/results*/**/
+!a100/results*/**/summary.json
+!a100/results*/**/run_meta.json
+a100/processed/
+# A100 runs that used the A6000-trained predictor: kept for reference, not part of either pipeline
+cross_gpu/**
+!cross_gpu/**/
+!cross_gpu/**/summary.json
+!cross_gpu/**/run_meta.json

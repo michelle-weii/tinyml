@@ -8,14 +8,113 @@ replay simulator built from logged runs (simulated numbers leave out predictor a
 what the policy chose, regime analysis, data splits, flags and next steps. Engine overhead: [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md) ·
 **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
-## What ran last night (Nov 30 -> Dec 1)
+## A6000 results (Qwen3-1.7B, batch 16): use these for the poster
+Everything in this section was trained, tuned and measured on A6000 GPUs. These are real GPU runs with every cost counted, not
+simulations. Don't mix them with A100 numbers: vanilla is about 2x faster there, so speedups are smaller. The A100 pipeline
+(1.7B at batch 16-128, with its own training data and predictor) is still running and will get its own section. Qwen3-8B ran only
+on the A100; its results are in [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md).
+
+**Short version:** CoverSpec decodes **1.15x** faster than vanilla on average and up to **1.38x** on AIME 2026. The best fixed (k, b)
+gets 1.08x. The speedup comes from speculating when the batch holds a lot of context. CoverSpec's edge over a fixed config comes
+mostly from not speculating when it holds little.
+
+**Setup:** outputs capped at 16K tokens, temperature 0.65. Test prompts: 160 math, 30 AIME 2026, 100 code, 100 chat, none used for
+training or tuning. The predictor was trained on 350 other prompts, each run with 9 fixed (k, b) configs.
+
+### Speedup over vanilla
+<!-- TABLE: figures/a6000/table.md, from: python analysis/gpu_results.py a6000 -->
+| method | math | AIME 2026 | code | chat | average* |
+|---|---|---|---|---|---|
+| CoverSpec | 1.13x (1.07-1.25) | 1.38x (1.30-1.46) | 1.33x (1.22-1.38) | 1.01x (0.95-1.10) | **1.15x** |
+| CoverSpec, no coverage | 1.17x (1.13-1.26) | 1.34x (1.16-1.50) | 1.23x (1.12-1.30) | 0.97x (0.96-0.98) | **1.12x** |
+| CoverSpec, k only | 1.23x (1.08-1.38) | 1.36x (1.29-1.48) | 1.25x (1.23-1.27) | 0.96x (0.95-0.97) | **1.14x** |
+| Simple rule | 1.22x (1.10-1.28) | 1.39x (1.31-1.53) | 1.35x (1.15-1.45) | 1.00x (0.93-1.11) | **1.18x** |
+| Online α | 1.14x (1.06-1.19) | 1.23x (1.14-1.30) | 1.17x (1.07-1.22) | 1.04x (0.92-1.10) | **1.11x** |
+| Best fixed (k, b) on dev | 1.14x (1.07-1.18) | 1.32x (1.16-1.48) | 1.26x (1.26-1.26) | 0.88x (0.56-1.23) | **1.08x** |
+
+Qwen3-1.7B on A6000, batch 16, 16K output cap. Mean speedup over vanilla at the same seed (range over 3 seeds).
+*Geometric mean of math, code and chat. Vanilla tok/s: math 489, AIME 2026 471, code 433, chat 307.
+<!-- END TABLE -->
+
+| method | what it is |
+|---|---|
+| **CoverSpec** | a small predictor picks k (0, 4 or 8; 0 = speculation off) for the batch and b (2, 5 or 10%) per request as it decodes |
+| no coverage | the same, but the predictor doesn't see attention coverage |
+| k only | the same, but b is always 10% |
+| Simple rule | k=4, b=10%, with speculation off until the batch holds 32K tokens of context in total (16K for chat); tuned on dev prompts |
+| Online α | no trained predictor: uses each request's recent acceptance rate |
+| Best fixed (k, b) on dev | one setting per workload, chosen on dev prompts: math and AIME k=8 b=10%, code k=4 b=5%, chat k=4 b=10% |
+
+![speedup by method](figures/a6000/fig_methods.png)
+
+### What causes the speedup
+For every step of the real runs, we compared its time with what vanilla would have needed for the same tokens, and grouped steps by
+how much context the whole batch held at that moment.
+
+![speedup vs batch context](figures/a6000/fig_why_speedup.png)
+
+**1. Long context is where the time is saved.** Vanilla rereads the whole context for every token. Speculation does that once per
+step and gets several tokens (about 4-5 at k=4). Above 128K tokens of batch context, both methods run about 1.4-1.6x faster than
+vanilla. On math, code and AIME 2026, over 90% of vanilla's time is spent above 32K, so nearly all the speedup comes from there.
+
+**2. At short context, speculation costs more than it saves.** Below 16K tokens, the fixed config runs at only 0.65-0.82x of vanilla's
+speed. CoverSpec turns speculation off for 92-100% of those steps and gets 0.84-1.04x.
+
+**3. How much turning it off matters depends on the workload.** Time saved, as % of vanilla's time:
+
+| | math | AIME 2026 | code | chat |
+|---|---|---|---|---|
+| fixed config, below 32K context | -3.0% | -1.9% | -1.2% | **-22.4%** |
+| CoverSpec, below 32K context | -1.3% | 0.0% | +0.3% | **+0.3%** |
+| fixed config, above 32K context | +16.9% | +27.2% | +23.0% | never gets there |
+| CoverSpec, above 32K context | +13.6% | +28.8% | +25.0% | never gets there |
+
+- **Chat** answers are short, so the whole run is in the losing region. Turning speculation off is the entire benefit: it avoids a 22%
+  loss. This is most of CoverSpec's lead over the fixed config in the average.
+- **Math, code and AIME 2026** outputs are long, so the short-context part is under 10% of the time. Turning speculation off there
+  adds only about 1.5-2 points. The rest of the speedup is ordinary speculation, which a fixed config also gets.
+
+**4. The same thing shows up by output length.** Scoring the same runs as if outputs had stopped early, CoverSpec's lead is largest for
+short outputs. At 2K tokens the fixed config is at 0.70-0.84x and CoverSpec at 0.85-1.03x.
+
+![speedup vs output length](figures/a6000/fig_output_length.png)
+
+| what CoverSpec chose | math | AIME 2026 | code | chat |
+|---|---|---|---|---|
+| steps with speculation off | 42% | 44% | 45% | 91% |
+| steps with k=4 | 29% | 20% | 31% | 9% |
+| steps with k=8 | 29% | 35% | 23% | 0% |
+
+A step with speculation off gives 1 token per request, so on math, code and AIME 2026 those 42-45% of steps produce only about 15% of
+the tokens.
+
+### What we can and can't claim
+- **Can:** CoverSpec beats the best fixed config on average (1.15x vs 1.08x over math, code and chat), mostly because of chat. On math
+  they tie.
+- **Can:** speculation helps more as context grows, and should be off when there is little of it.
+- **Can't: that coverage helps.** It looks slightly better on code, chat and AIME 2026 and worse on math; the gaps are within the spread between seeds.
+- **Can't: that adapting b helps on top of adapting k.** Same pattern.
+- **Can't: that CoverSpec beats the simple rule.** The rule averages 1.18x, slightly ahead but within the noise. It also turns
+  speculation on and off by context, which is most of what matters.
+
+Seeds often differ by 10-20% for the same method, so treat gaps of a few percent as ties. About 35% of math, 50% of code and 60% of
+AIME 2026 requests are cut off at the 16K cap, and those long outputs drive much of the gain.
+
+**Files:** figures (PNG and PDF) and per-run numbers in [figures/a6000/](figures/a6000/). Scripts:
+[analysis/gpu_results.py](analysis/gpu_results.py) (table, first and last figure), [analysis/why_speedup.py](analysis/why_speedup.py)
+(cause of the speedup), [analysis/check_gpu_separation.py](analysis/check_gpu_separation.py) (no run mixes GPUs). Don't use
+`figures/poster/fig_live_headline` for A6000-only results: it shows 1.7B (A6000) next to 8B (A100).
+
+In the older sections below, 1.7B means A6000 and 8B means A100.
+
+## What ran Nov 30 -> Dec 1
 188 Slurm jobs, all completed (the watchdog resubmitted preempted jobs). Live runs are real GPU runs where the engine
 picks k and b every cycle with every cost counted; they are the numbers to report.
 
 | what | jobs | why | what happened |
 |---|---|---|---|
 | **Live CoverSpec v1** and ablations: k only, b only, online α (seed 0) | 24 ([jobs/live/](jobs/live/)) | first test of Maureen's live mode | worked, no crashes, k and b switched every cycle; but speculation-off steps were ~19% slower than vanilla and the policy turned speculation off too often |
-| **Seeds 1-2** for live CoverSpec v1 and vanilla | 32 | single runs swing ~15% from repetition loops | 3 seeds per method; all speedups are now seed-paired means |
+| **Seeds 1-2** for live CoverSpec v1 and vanilla | 32 | single runs swing ~15%, mostly from which requests run to the 16K cap | 3 seeds per method; all speedups are now seed-paired means |
 | **Same-night fixed baselines**: the dev-selected fixed config at seeds 0-2, plus other fixed configs at seed 0 | 37 | the previous night's fixed runs were ~10% slower (1.7B nodes), so comparing to them was unfair | fair baseline: 1.08x (1.7B) and 0.84x (8B) |
 | **Profiling and debug** runs | 3 | find where live mode loses time | overhead was in SparseSpec's speculation-off path (throw-away KV pointers, attention planning), not the predictor |
 | **Live v2**: overhead fixes (`--live_v2`) + timing model refit on same-night runs; CoverSpec at 3 seeds, k only and online α at seed 0 | 40 + refit + A/B ([jobs/live_v2/](jobs/live_v2/)) | fix the problems found above | speculation-off overhead halved (19% -> 9%); CoverSpec 1.15x (1.7B) and 0.93x (8B), beating the fixed baseline |
@@ -41,23 +140,24 @@ v1 = live mode as first written; v2 = with overhead fixes and a timing model ref
 1. **Live CoverSpec beats the fair fixed baseline.** v2 wins on 1.7B AIME 2026 (1.38x vs 1.32x), code (1.33x vs
    1.26x) and chat (1.01x vs 0.88x) and on 8B chat (0.78x vs 0.58x); it ties on 1.7B math and 8B math/code and
    loses on 8B AIME 2026 (1.02x vs 1.06x).
-2. **Most of the gain comes from turning speculation off (k = 0) at the right time.** The policy keeps it off in
-   41-45% of cycles on 1.7B math/code, 70-76% on 8B and ~90-100% on chat. Every fixed config is slower than vanilla
-   on chat; CoverSpec isn't, or much less so.
+2. **The speedup comes from speculating at long context; CoverSpec's edge over a fixed config comes mostly from turning
+   speculation off (k = 0) at short context.** That matters most on chat. The policy keeps it off in 41-45% of steps on 1.7B
+   math/code, 70-76% on 8B and ~90-100% on chat. [Breakdown](#what-causes-the-speedup).
 3. **Adapting k matters; adapting b barely does at batch 16.** Live, k only ties full CoverSpec (v2) or beats it (v1,
    where each b switch costs a PillarAttn re-selection). KV reads are a small part of a draft step until ~54 (1.7B)
    or ~175 (8B) requests of 8K context.
-4. **Coverage adds ~nothing at batch 16** (simulated; no live no-coverage run yet). In simulation it starts to help at batch 64-128
+4. **Coverage adds ~nothing at batch 16** (simulated; live A6000 runs are within noise, [table](#speedup-over-vanilla)). In simulation it starts to help at batch 64-128
    (+1-3%), where the budget matters. This is the paper's central claim: needs a decision ([flags](docs/DETAILED_RESULTS.md#7-flags-for-the-team)).
 5. **A simple rule nearly matches CoverSpec in simulation:** a fixed config per workload, with speculation off while
    the batch's total context is below a dev-tuned threshold, gets 1.18x vs CoverSpec's 1.19x (1.7B).
 6. **The per-cycle oracle's big gains (1.43x on 1.7B) are mostly hindsight.** 97-99% of acceptance variance is
    within a request and cycle-to-cycle autocorrelation is ~0.03, so there's little predictable structure to adapt to.
-7. **The learned predictor beats online α** on 1.7B AIME 2026 and code (+14-17%) and on 8B (+4-7%), at seed 0.
+7. **The learned predictor vs online α:** ahead on 1.7B code over 3 seeds, tied on math and slightly behind on chat
+   ([table](#speedup-over-vanilla)); ahead on 8B by 4-7% at seed 0.
 8. **Live overhead:** v2 halves the cost of a speculation-off step (19% -> 9% slower than vanilla); the rest is
    PillarAttn attention planning (not fixed yet). Simulation overstated v1 by 2-15%; v2 closes most of that gap.
 9. **The 8B model gains little from speculation** on these tasks with any method (best ~1.05x).
-10. **Single runs are noisy** (~15%, from repetition loops under lockstep batching), so every number is paired with
+10. **Single runs are noisy** (~15%, mostly from which long outputs run to the 16K cap under lockstep batching), so every number is paired with
     vanilla at the same seed and averaged over 3 seeds. Picking the best seed would report luck.
 
 ## Figures

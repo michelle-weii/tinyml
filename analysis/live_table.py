@@ -34,6 +34,7 @@ def batches(d):
     """Per batch: tokens, ms, capped (any request reached the output cap)."""
     df = pd.read_parquet(f"{d}/positions.parquet", columns=["request_id", "batch_id", "cycle", "emitted", "cycle_time_ms"])
     ms = df.groupby(["batch_id", "cycle"]).cycle_time_ms.first().groupby("batch_id").sum()
+    df = df.drop_duplicates(["request_id", "cycle"])   # emitted is per cycle, repeated on every draft position
     tok = df.groupby("batch_id").emitted.sum()
     capped = df.groupby(["batch_id", "request_id"]).emitted.sum().ge(CAP - 8).groupby("batch_id").any()
     return pd.DataFrame({"tok": tok, "ms": ms, "capped": capped})
