@@ -14,7 +14,7 @@ cd /data/cl/u/mjwei/tinyml
 source engine/env.sh
 echo "host $(hostname)  arch $CUDA_ARCH  job $SLURM_JOB_ID  restart $SLURM_RESTART_COUNT"
 mkdir -p cost_a100
-python -m engine.live_cost --results results_cost_a100 --model Qwen3-1.7B --splits train_bs16 train_bs32 train_bs64 --out cost_a100/Qwen3-1.7B.json
+python -m engine.live_cost --results results_cost_a100 --model Qwen3-1.7B --splits train_bs16 train_bs32 train_bs64 train_bs128 --out cost_a100/Qwen3-1.7B.json
 python - <<'PY'
 import json
 n = json.load(open("cost_a100/Qwen3-1.7B.json")); o = json.load(open("cost_v2/Qwen3-1.7B.json"))

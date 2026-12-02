@@ -18,7 +18,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
-ROOTS = {16: "results_bs16_a100", 32: "results_bs32", 64: "results_bs64"}
+ROOTS = {16: "results_bs16_a100", 32: "results_bs32", 64: "results_bs64", 128: "results_bs128"}
 MODEL = "Qwen3-1.7B"
 NAMES = [("live_coverspec_k0-4-8_v2", "CoverSpec (k+b)"),
          ("live_coverspec_k0-4-8_no_coverage_v2", "CoverSpec, no coverage"),

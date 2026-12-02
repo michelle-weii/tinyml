@@ -9,6 +9,7 @@ if [ ! -f cost_a100/Qwen3-1.7B.json ]; then
   [ -f "results_cost_a100/Qwen3-1.7B/math/fixed_k8_b10/seed0/train_bs16/DONE" ] || t+=($(sbatch --parsable jobs/bigbatch/bb-timing-bs16.sbatch))
   [ -f "results_cost_a100/Qwen3-1.7B/math/fixed_k8_b10/seed0/train_bs32/DONE" ] || t+=($(sbatch --parsable jobs/bigbatch/bb-timing-bs32.sbatch))
   [ -f "results_cost_a100/Qwen3-1.7B/math/fixed_k8_b10/seed0/train_bs64/DONE" ] || t+=($(sbatch --parsable jobs/bigbatch/bb-timing-bs64.sbatch))
+  [ -f "results_cost_a100/Qwen3-1.7B/math/fixed_k8_b10/seed0/train_bs128/DONE" ] || t+=($(sbatch --parsable jobs/bigbatch/bb-timing-bs128.sbatch))
   tdep=""; [ ${#t[@]} -gt 0 ] && tdep="--dependency=afterok:$(IFS=:; echo "${t[*]}")"
   refit=$(sbatch --parsable $tdep jobs/bigbatch/refit.sbatch)
   dep="--dependency=afterok:$refit"
@@ -28,6 +29,14 @@ go 1 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_no_coverage_v2/seed0/
 go 1 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_b10_v2/seed0/test" jobs/bigbatch/bb64-code-k_only-s0.sbatch
 go 1 0 "results_bs64/Qwen3-1.7B/code/fixed_k4_b5/seed0/test" jobs/bigbatch/bb64-code-fixed_dev-s0.sbatch
 go 1 1 "results_bs64/Qwen3-1.7B/code/live_rule_k4_b10_ctx32768_v2/seed0/test" jobs/bigbatch/bb64-code-rule-s0.sbatch
+go 1 0 "results_bs128/Qwen3-1.7B/math/vanilla/seed0/test" jobs/bigbatch/bb128-math-vanilla-s0.sbatch
+go 1 1 "results_bs128/Qwen3-1.7B/math/live_coverspec_k0-4-8_v2/seed0/test" jobs/bigbatch/bb128-math-coverspec-s0.sbatch
+go 1 1 "results_bs128/Qwen3-1.7B/math/live_coverspec_k0-4-8_no_coverage_v2/seed0/test" jobs/bigbatch/bb128-math-no_coverage-s0.sbatch
+go 1 1 "results_bs128/Qwen3-1.7B/math/live_coverspec_k0-4-8_b10_v2/seed0/test" jobs/bigbatch/bb128-math-k_only-s0.sbatch
+go 1 0 "results_bs128/Qwen3-1.7B/code/vanilla/seed0/test" jobs/bigbatch/bb128-code-vanilla-s0.sbatch
+go 1 1 "results_bs128/Qwen3-1.7B/code/live_coverspec_k0-4-8_v2/seed0/test" jobs/bigbatch/bb128-code-coverspec-s0.sbatch
+go 1 1 "results_bs128/Qwen3-1.7B/code/live_coverspec_k0-4-8_no_coverage_v2/seed0/test" jobs/bigbatch/bb128-code-no_coverage-s0.sbatch
+go 1 1 "results_bs128/Qwen3-1.7B/code/live_coverspec_k0-4-8_b10_v2/seed0/test" jobs/bigbatch/bb128-code-k_only-s0.sbatch
 go 2 0 "results_bs64/Qwen3-1.7B/math/vanilla/seed1/test" jobs/bigbatch/bb64-math-vanilla-s1.sbatch
 go 2 0 "results_bs64/Qwen3-1.7B/math/vanilla/seed2/test" jobs/bigbatch/bb64-math-vanilla-s2.sbatch
 go 2 1 "results_bs64/Qwen3-1.7B/math/live_coverspec_k0-4-8_v2/seed1/test" jobs/bigbatch/bb64-math-coverspec-s1.sbatch
@@ -44,6 +53,18 @@ go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_no_coverage_v2/seed1/
 go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_no_coverage_v2/seed2/test" jobs/bigbatch/bb64-code-no_coverage-s2.sbatch
 go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_b10_v2/seed1/test" jobs/bigbatch/bb64-code-k_only-s1.sbatch
 go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_b10_v2/seed2/test" jobs/bigbatch/bb64-code-k_only-s2.sbatch
+go 2 0 "results_bs64/Qwen3-1.7B/math/vanilla/seed3/test" jobs/bigbatch/bb64-math-vanilla-s3.sbatch
+go 2 0 "results_bs64/Qwen3-1.7B/math/vanilla/seed4/test" jobs/bigbatch/bb64-math-vanilla-s4.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/math/live_coverspec_k0-4-8_v2/seed3/test" jobs/bigbatch/bb64-math-coverspec-s3.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/math/live_coverspec_k0-4-8_v2/seed4/test" jobs/bigbatch/bb64-math-coverspec-s4.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/math/live_coverspec_k0-4-8_b10_v2/seed3/test" jobs/bigbatch/bb64-math-k_only-s3.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/math/live_coverspec_k0-4-8_b10_v2/seed4/test" jobs/bigbatch/bb64-math-k_only-s4.sbatch
+go 2 0 "results_bs64/Qwen3-1.7B/code/vanilla/seed3/test" jobs/bigbatch/bb64-code-vanilla-s3.sbatch
+go 2 0 "results_bs64/Qwen3-1.7B/code/vanilla/seed4/test" jobs/bigbatch/bb64-code-vanilla-s4.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_v2/seed3/test" jobs/bigbatch/bb64-code-coverspec-s3.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_v2/seed4/test" jobs/bigbatch/bb64-code-coverspec-s4.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_b10_v2/seed3/test" jobs/bigbatch/bb64-code-k_only-s3.sbatch
+go 2 1 "results_bs64/Qwen3-1.7B/code/live_coverspec_k0-4-8_b10_v2/seed4/test" jobs/bigbatch/bb64-code-k_only-s4.sbatch
 go 2 0 "results_bs64/Qwen3-1.7B/chat/vanilla/seed0/test" jobs/bigbatch/bb64-chat-vanilla-s0.sbatch
 go 2 1 "results_bs64/Qwen3-1.7B/chat/live_coverspec_k0-4-8_v2/seed0/test" jobs/bigbatch/bb64-chat-coverspec-s0.sbatch
 go 2 1 "results_bs64/Qwen3-1.7B/chat/live_coverspec_k0-4-8_no_coverage_v2/seed0/test" jobs/bigbatch/bb64-chat-no_coverage-s0.sbatch

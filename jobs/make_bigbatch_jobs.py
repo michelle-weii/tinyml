@@ -14,6 +14,7 @@ train prompts at batch 16/32/64), refits cost_a100/Qwen3-1.7B.json, and holds ev
 has finished (afterok). Vanilla and fixed runs start right away.
 
 Settings per batch size (KV must fit: batch x (prompt + max new) <= ~591K tokens):
+  bs128: 8 data batches merged, 3K cap -> results_bs128/  (most KV-heavy step that fits; code has 100 prompts -> one batch of 100)
   bs64: 4 data batches merged, outputs capped at 8K -> results_bs64/   (main point)
   bs32: 2 merged, 16K cap (same outputs as every batch-16 run) -> results_bs32/
   bs16: same GPU, 16K cap -> results_bs16_a100/   (the batch-16 reference on this GPU)
@@ -21,8 +22,9 @@ Batch-16 ablations on the usual GPUs (A6000 for 1.7B, A100 for 8B; cost_v2/) -> 
   live no-coverage and the live simple rule. Neither has a live run yet.
 
 Tiers (submit.sh <max tier>):
-  1  bs64, math + code: vanilla, CoverSpec v2, no coverage, k only (b 10%), dev-selected fixed, simple rule (seed 0)
-  2  bs64 seeds 1-2 for vanilla / CoverSpec / no coverage / k only; bs64 chat; bs16 A100 reference; 1.7B batch-16 ablations
+  1  bs64, math + code: vanilla, CoverSpec v2, no coverage, k only (b 10%), dev-selected fixed, simple rule (seed 0);
+     bs128, math + code: vanilla, CoverSpec v2, no coverage, k only (seed 0)
+  2  bs64 seeds 1-2 for vanilla / CoverSpec / no coverage / k only, seeds 3-4 for vanilla / CoverSpec / k only; bs64 chat; bs16 A100 reference; 1.7B batch-16 ablations
   3  bs64 SparseSpec default (k8/b5) and fixed k4/b20; bs32; 8B batch-16 ablations
 """
 import csv
@@ -36,9 +38,10 @@ M = "Qwen3-1.7B"
 COST = f"cost_a100/{M}.json"
 TIMING_CONFIGS = [(0, 0.0), (4, 0.02), (4, 0.10), (8, 0.02), (8, 0.10)]
 # batch size -> (merge, prompts, max new tokens) for the timing runs: the same KV sizes as the live runs
-TIMING = {16: (1, 32, 16384), 32: (2, 64, 16384), 64: (4, 128, 8192)}
+TIMING = {16: (1, 32, 16384), 32: (2, 64, 16384), 64: (4, 128, 8192), 128: (8, 128, 3072)}
 # batch size -> (merge, max new tokens, results root) for the evaluation runs
-SETTINGS = {64: (4, 8192, "results_bs64"), 32: (2, 16384, "results_bs32"), 16: (1, 16384, "results_bs16_a100")}
+SETTINGS = {128: (8, 3072, "results_bs128"), 64: (4, 8192, "results_bs64"), 32: (2, 16384, "results_bs32"),
+            16: (1, 16384, "results_bs16_a100")}
 WORKLOADS = ["math", "code", "chat"]
 LIVE_COMMON = "--live_k 4 8 --live_v2"
 
@@ -110,9 +113,16 @@ def plan():
     for wl in ["math", "code"]:
         for pol in core + ["fixed_dev", "rule"]:
             add(1, f"bb64-{wl}-{pol}-s0", M, wl, pol, 0, 64, "results_bs64", COST, "Qwen3-8B")
+    for wl in ["math", "code"]:              # bs128 (3K cap): the most KV-heavy step that fits on one GPU
+        for pol in core:
+            add(1, f"bb128-{wl}-{pol}-s0", M, wl, pol, 0, 128, "results_bs128", COST, "Qwen3-8B")
     for wl in ["math", "code"]:
         for pol in core:
             for s in (1, 2):
+                add(2, f"bb64-{wl}-{pol}-s{s}", M, wl, pol, s, 64, "results_bs64", COST, "Qwen3-8B")
+    for wl in ["math", "code"]:              # seeds 3-4 for the k+b vs k-only comparison at bs64
+        for pol in ["vanilla", "coverspec", "k_only"]:
+            for s in (3, 4):
                 add(2, f"bb64-{wl}-{pol}-s{s}", M, wl, pol, s, 64, "results_bs64", COST, "Qwen3-8B")
     for pol in core + ["fixed_dev", "rule"]:
         add(2, f"bb64-chat-{pol}-s0", M, "chat", pol, 0, 64, "results_bs64", COST, "Qwen3-8B")
@@ -192,9 +202,12 @@ echo REFIT DONE
     dbg += engine_cmd(M, "code", "test", "data/code_test.jsonl", "--k 4 --b 0.10",
                       f"results_bigbatch_debug/{M}/code/fixed_k4_b10/seed0/test", batch=64, merge=4, max_new=8192,
                       max_prompts=64)
+    dbg += engine_cmd(M, "math", "test", "data/math_test.jsonl", "--k 4 --b 0.10",
+                      f"results_bigbatch_debug/{M}/math/fixed_k4_b10/seed0/test", batch=128, merge=8, max_new=3072,
+                      max_prompts=128)
     dbg += ("(cd analysis && python watch_logs.py --results ../results_bigbatch_debug --out "
             "../results_bigbatch_debug/processed --once) || true\n"
-            "[ $(ls results_bigbatch_debug/*/*/*/seed0/test/DONE | wc -l) -eq 3 ] && echo BIGBATCH DEBUG OK\n")
+            "[ $(ls results_bigbatch_debug/*/*/*/seed0/test/DONE | wc -l) -eq 4 ] && echo BIGBATCH DEBUG OK\n")
     open(os.path.join(d, "debug.sbatch"), "w").write(dbg)
     print(f"jobs/bigbatch/: {len(TIMING)} timing + refit, evaluation jobs per tier {dict(sorted(counts.items()))}; "
           "run debug.sbatch first")
