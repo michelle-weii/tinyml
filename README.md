@@ -19,19 +19,35 @@ mostly from not speculating when it holds little.
 **Setup:** outputs capped at 16K tokens, temperature 0.65. Test prompts: 160 math, 30 AIME 2026, 100 code, 100 chat, none used for
 training or tuning. The predictor was trained on 350 other prompts, each run with 9 fixed (k, b) configs.
 
+### What to highlight on the poster
+1. **Speculation wins at long context and loses at short context.** The switch happens at around 32K tokens held by the whole batch.
+   Figure: [fig_why_speedup](figures/a6000/fig_why_speedup.png).
+2. **CoverSpec gets the wins and avoids most of the losses:** 1.15x over vanilla on average, against 1.08x for the best fixed (k, b),
+   and up to 1.38x on AIME 2026. Figure: [fig_methods](figures/a6000/fig_methods.png).
+3. **The part that matters is being able to turn speculation off.** On chat (like-for-like), the two methods that can't turn it off
+   lose about 15% (b only 0.85x, best fixed 0.83x). Every method that can is at 0.96-1.04x.
+4. **A one-line rule does as well as the learned predictor** (1.18x vs 1.15x, a tie given the noise). CoverSpec learned nearly the
+   same on/off point by itself. Coverage and adapting b on top of k add at most a few percent, which we can't tell from noise.
+
 ### Speedup over vanilla
 <!-- TABLE: figures/a6000/table.md, from: python analysis/gpu_results.py a6000 -->
-| method | math | AIME 2026 | code | chat | average* |
-|---|---|---|---|---|---|
-| CoverSpec | 1.13x (1.07-1.25) | 1.38x (1.30-1.46) | 1.33x (1.22-1.38) | 1.01x (0.95-1.10) | **1.15x** |
-| CoverSpec, no coverage | 1.17x (1.13-1.26) | 1.34x (1.16-1.50) | 1.23x (1.12-1.30) | 0.97x (0.96-0.98) | **1.12x** |
-| CoverSpec, k only | 1.23x (1.08-1.38) | 1.36x (1.29-1.48) | 1.25x (1.23-1.27) | 0.96x (0.95-0.97) | **1.14x** |
-| Simple rule | 1.22x (1.10-1.28) | 1.39x (1.31-1.53) | 1.35x (1.15-1.45) | 1.00x (0.93-1.11) | **1.18x** |
-| Online α | 1.14x (1.06-1.19) | 1.23x (1.14-1.30) | 1.17x (1.07-1.22) | 1.04x (0.92-1.10) | **1.11x** |
-| Best fixed (k, b) on dev | 1.14x (1.07-1.18) | 1.32x (1.16-1.48) | 1.26x (1.26-1.26) | 0.88x (0.56-1.23) | **1.08x** |
+| method | math | AIME 2026 | code | chat | average¹ | average, like-for-like² |
+|---|---|---|---|---|---|---|
+| CoverSpec | 1.13x (1.07-1.25) | 1.38x (1.30-1.46) | 1.33x (1.22-1.38) | 1.01x (0.95-1.10) | 1.15x | **1.16x** |
+| CoverSpec, no coverage | 1.17x (1.13-1.26) | 1.34x (1.16-1.50) | 1.23x (1.12-1.30) | 0.97x (0.96-0.98) | 1.12x | **1.13x** |
+| CoverSpec, k only | 1.23x (1.08-1.38) | 1.36x (1.29-1.48) | 1.25x (1.23-1.27) | 0.96x (0.95-0.97) | 1.14x | **1.15x** |
+| CoverSpec, b only | 1.21x (1.15-1.30) | 1.31x (1.25-1.36) | 1.29x (1.23-1.40) | 1.24x† (0.66-2.21) | 1.25x† | **1.11x** |
+| Simple rule | 1.22x (1.10-1.28) | 1.39x (1.31-1.53) | 1.35x (1.15-1.45) | 1.00x (0.93-1.11) | 1.18x | **1.19x** |
+| Online α | 1.14x (1.06-1.19) | 1.23x (1.14-1.30) | 1.17x (1.07-1.22) | 1.04x (0.92-1.10) | 1.11x | **1.13x** |
+| Best fixed (k, b) on dev | 1.14x (1.07-1.18) | 1.32x (1.16-1.48) | 1.26x (1.26-1.26) | 0.88x (0.56-1.23) | 1.08x | **1.07x** |
 
-Qwen3-1.7B on A6000, batch 16, 16K output cap. Mean speedup over vanilla at the same seed (range over 3 seeds).
-*Geometric mean of math, code and chat. Vanilla tok/s: math 489, AIME 2026 471, code 433, chat 307.
+Qwen3-1.7B on A6000, batch 16, 16K output cap. Mean speedup over vanilla at the same seed (range over 3 seeds). Vanilla tok/s: math 489, AIME 2026 471, code 433, chat 307.
+
+¹ Geometric mean of math, code and chat.
+
+² The same average with the luck of answer length removed: vanilla's time for exactly the tokens each run produced, divided by the run's time.
+
+†CoverSpec, b only on chat: one seed wrote answers of very different length from vanilla's. Like-for-like it is **0.85x**, so don't quote 1.24x or the CoverSpec, b only average.
 <!-- END TABLE -->
 
 | method | what it is |
@@ -39,7 +55,7 @@ Qwen3-1.7B on A6000, batch 16, 16K output cap. Mean speedup over vanilla at the 
 | **CoverSpec** | a small predictor picks k (0, 4 or 8; 0 = speculation off) for the batch and b (2, 5 or 10%) per request as it decodes |
 | no coverage | the same, but the predictor doesn't see attention coverage |
 | k only | the same, but b is always 10% |
-| b only | k fixed at the best fixed config's k, speculation always on, only b adapts. **Runs in progress (Dec 2), will be added to the table** |
+| b only | k fixed at the best fixed config's k, speculation always on, only b adapts. Compare with the best fixed config |
 | Simple rule | k=4, b=10%, with speculation off until the batch holds 32K tokens of context in total (16K for chat); tuned on dev prompts |
 | Online α | no trained predictor: uses each request's recent acceptance rate |
 | Best fixed (k, b) on dev | one setting per workload, chosen on dev prompts: math and AIME k=8 b=10%, code k=4 b=5%, chat k=4 b=10% |
@@ -92,7 +108,8 @@ the tokens.
   they tie.
 - **Can:** speculation helps more as context grows, and should be off when there is little of it.
 - **Can't: that coverage helps.** It looks slightly better on code, chat and AIME 2026 and worse on math; the gaps are within the spread between seeds.
-- **Can't: that adapting b helps on top of adapting k.** Same pattern.
+- **Can't: that adapting b helps.** On top of adapting k it adds +1% (standard error 2%). On its own (b only vs the best fixed
+  config, same k) it adds +3% (standard error 3%), like-for-like.
 - **Can't: that CoverSpec beats the simple rule.** The rule averages 1.18x, slightly ahead but within the noise. It also turns
   speculation on and off by context, which is most of what matters.
 
@@ -101,7 +118,7 @@ AIME 2026 requests are cut off at the 16K cap, and those long outputs drive much
 
 **Files:** figures (PNG and PDF) and per-run numbers in [figures/a6000/](figures/a6000/). Scripts:
 [analysis/gpu_results.py](analysis/gpu_results.py) (table, first and last figure), [analysis/why_speedup.py](analysis/why_speedup.py)
-(cause of the speedup), [analysis/check_gpu_separation.py](analysis/check_gpu_separation.py) (no run mixes GPUs). Don't use
+(cause of the speedup and the [like-for-like table per workload](figures/a6000/table_like_for_like.md)), [analysis/check_gpu_separation.py](analysis/check_gpu_separation.py) (no run mixes GPUs). Don't use
 `figures/poster/fig_live_headline` for A6000-only results: it shows 1.7B (A6000) next to 8B (A100).
 
 ---

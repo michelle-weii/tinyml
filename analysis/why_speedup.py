@@ -43,7 +43,7 @@ def main():
             coef = np.linalg.lstsq(design(fit), fit.ms, rcond=None)[0]
             err = abs((design(gv) @ coef).sum() / gv.ms.sum() - 1)
             assert err < 0.02, (v, err)
-            for m in SHOW:
+            for m in methods():
                 root, label = methods()[m]
                 d = run_dir(PRE + root, M, wl, label(wl), s, sp)
                 if not d:
@@ -59,6 +59,18 @@ def main():
     tot = t.groupby(key + ["seed"]).agg(ms=("ms", "sum"), v=("vanilla_ms", "sum"), meas=("measured_speedup", "first"))
     tot["estimated"] = tot.v / tot.ms
     print("check: estimated vs measured speedup\n", tot.groupby(key)[["estimated", "meas"]].mean().round(3).to_string())
+    like = tot.estimated.unstack("seed")
+    like = pd.DataFrame(dict(mean=like.mean(axis=1), lo=like.min(axis=1), hi=like.max(axis=1)))
+    names = [w for w, _, _ in WL]
+    lines = ["| method | " + " | ".join(names) + " | average* |", "|---|" + "---|" * (len(names) + 1)]
+    for m in methods():
+        c = [like.loc[(w, m)] for w in names]
+        avg = np.exp(np.mean([np.log(like.loc[(w, m), "mean"]) for w in ("math", "code", "chat")]))
+        lines.append(f"| {m} | " + " | ".join(f"{x['mean']:.2f}x ({x.lo:.2f}-{x.hi:.2f})" for x in c) + f" | **{avg:.2f}x** |")
+    lines += ["", "Like-for-like: vanilla's time for exactly the tokens each run produced, divided by the run's own time. Mean (range) over 3 seeds.",
+              "*Geometric mean of math, code and chat."]
+    open(f"{OUT}/table_like_for_like.md", "w").write("\n".join(lines) + "\n")
+    print("\n".join(lines))
     t["saved"] = t.vanilla_ms - t.ms
     denom = t.groupby(key + ["seed"]).vanilla_ms.transform("sum")
     t["saved_pct"] = 100 * t.saved / denom
