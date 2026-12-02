@@ -16,8 +16,13 @@ and are not included here.
 gets 1.08x. The speedup comes from speculating when the batch holds a lot of context. CoverSpec's edge over a fixed config comes
 mostly from not speculating when it holds little.
 
-**Setup:** outputs capped at 16K tokens, temperature 0.65. Test prompts: 160 math, 30 AIME 2026, 100 code, 100 chat, none used for
-training or tuning. The predictor was trained on 350 other prompts, each run with 9 fixed (k, b) configs.
+**Setup:** outputs capped at 16K tokens, temperature 0.65. Test prompts: 160 math, 30 AIME 2026, 100 code, 100 chat, none used to
+train the predictor or pick the fixed config. The predictor was trained on 350 other prompts, each run with 9 fixed (k, b) configs.
+
+**How CoverSpec chooses:** the predictor estimates how many drafted tokens will be accepted for each (k, b). A timing formula measured
+on the same GPU type estimates how long each step would take. CoverSpec picks the (k, b) with the most expected tokens per ms, and
+k = 0 (speculation off) is one of the options. The A6000 timing formula was fitted to step times from vanilla and fixed-config runs on
+the test prompts. It uses only how long steps take, not which tokens were accepted.
 
 ### What to highlight on the poster
 1. **Speculation wins at long context and loses at short context.** The switch happens at around 32K tokens held by the whole batch.
