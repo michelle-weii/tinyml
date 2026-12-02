@@ -39,6 +39,7 @@ Qwen3-1.7B on A6000, batch 16, 16K output cap. Mean speedup over vanilla at the 
 | **CoverSpec** | a small predictor picks k (0, 4 or 8; 0 = speculation off) for the batch and b (2, 5 or 10%) per request as it decodes |
 | no coverage | the same, but the predictor doesn't see attention coverage |
 | k only | the same, but b is always 10% |
+| b only | k fixed at the best fixed config's k, speculation always on, only b adapts. **Runs in progress (Dec 2), will be added to the table** |
 | Simple rule | k=4, b=10%, with speculation off until the batch holds 32K tokens of context in total (16K for chat); tuned on dev prompts |
 | Online α | no trained predictor: uses each request's recent acceptance rate |
 | Best fixed (k, b) on dev | one setting per workload, chosen on dev prompts: math and AIME k=8 b=10%, code k=4 b=5%, chat k=4 b=10% |
