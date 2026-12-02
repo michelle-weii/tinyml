@@ -4,15 +4,13 @@ Adaptive draft length k and KV budget b for SparseSpec, chosen per cycle by a sm
 that can use attention coverage. Evaluated live on GPU (the engine switches k and b every cycle) and in a
 replay simulator built from logged runs (simulated numbers leave out predictor and switching costs).
 
-📄 **Full results: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md)**: all tables, per-seed numbers, ablations,
-what the policy chose, regime analysis, data splits, flags and next steps. Engine overhead: [docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md) ·
-**W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
+**Start with the A6000 results right below:** they are the current results. Everything under [Older notes](#older-notes-may-be-out-of-date)
+is kept for reference only. **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
 ## A6000 results (Qwen3-1.7B, batch 16): use these for the poster
 Everything in this section was trained, tuned and measured on A6000 GPUs. These are real GPU runs with every cost counted, not
-simulations. Don't mix them with A100 numbers: vanilla is about 2x faster there, so speedups are smaller. The A100 pipeline
-(1.7B at batch 16-128, with its own training data and predictor) is still running and will get its own section. Qwen3-8B ran only
-on the A100; its results are in [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md).
+simulations. Don't mix them with A100 numbers: vanilla is about 2x faster there, so speedups are smaller. A100 runs are kept separate
+and are not included here.
 
 **Short version:** CoverSpec decodes **1.15x** faster than vanilla on average and up to **1.38x** on AIME 2026. The best fixed (k, b)
 gets 1.08x. The speedup comes from speculating when the batch holds a lot of context. CoverSpec's edge over a fixed config comes
@@ -105,7 +103,12 @@ AIME 2026 requests are cut off at the 16K cap, and those long outputs drive much
 (cause of the speedup), [analysis/check_gpu_separation.py](analysis/check_gpu_separation.py) (no run mixes GPUs). Don't use
 `figures/poster/fig_live_headline` for A6000-only results: it shows 1.7B (A6000) next to 8B (A100).
 
-In the older sections below, 1.7B means A6000 and 8B means A100.
+---
+
+# Older notes (may be out of date)
+Written before the A6000 section above; where they disagree, the section above is right. Here 1.7B means A6000 and 8B means A100.
+Older full write-up: [docs/DETAILED_RESULTS.md](docs/DETAILED_RESULTS.md) (includes 8B). Engine overhead:
+[docs/LIVE_OVERHEAD.md](docs/LIVE_OVERHEAD.md).
 
 ## What ran Nov 30 -> Dec 1
 188 Slurm jobs, all completed (the watchdog resubmitted preempted jobs). Live runs are real GPU runs where the engine
