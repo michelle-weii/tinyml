@@ -206,7 +206,7 @@ holds about 30K tokens; CoverSpec then drafts 4 tokens per step, and later 8.}
 \capt{Figure 3}{Speedup over plain decoding at batch sizes 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, mean of math and code, 3 seeds). Speculation saves
 cache reads, which grow with context, but adds compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
 \textbf{64 and 128:} outputs were capped at 8K and 3K tokens to fit in memory, so each request saves less. At 128, speculation costs more than it saves.
-Batch 16 values differ slightly from Table 1, which adjusts for differences in output length; this figure uses raw throughput.}
+Speedups are adjusted for output length, as in Table 1.}
 \vspace{0.5cm}
 \sub{Cost model\strut}
 \figs{0.85}{kv_share}

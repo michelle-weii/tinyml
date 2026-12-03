@@ -6,7 +6,7 @@
 Used on the poster:   results_both (table), context_both (speedup and how often CoverSpec speculates), live_run, kv_share, batch_sizes
 
 A6000: figures/a6000/why_speedup.csv (like-for-like: plain decoding's estimated time for the same tokens / the run's time).
-A100:  figures/a100/batch_sizes_avg.csv (measured, geometric mean of math and code), batch_context.csv.
+A100:  figures/a100/batch_sizes_avg.csv (like-for-like too, geometric mean of math and code), batch_context.csv.
 """
 import collections
 import csv
@@ -280,7 +280,7 @@ def dot(c, x, y):
 
 
 def batch_sizes():
-    H, lo, hi = 2.9, 0.78, 1.34
+    H, lo, hi = 2.9, 0.78, 1.36
     Y = lambda v: (v - lo) / (hi - lo) * H
     r = {(int(x["batch"]), x["method"]): x for x in csv.DictReader(open(f"{FIG}/a100/batch_sizes_avg.csv"))}
     ctx = {int(x["batch"]): x for x in csv.DictReader(open(f"{FIG}/a100/batch_context.csv"))}
