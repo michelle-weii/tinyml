@@ -158,28 +158,29 @@ Like-for-like: vanilla's time for exactly the tokens each run produced, divided 
 ![speedup vs batch context, A100](figures/a100/fig_why_speedup.png)
 
 ### Batch size: average speedup over vanilla
-Geometric mean of math and code, then mean (range) over 3 seeds. Measured.
+Geometric mean of math and code, then mean (range) over 3 seeds. Like-for-like, as in the batch-16 table: vanilla's time for the same
+tokens divided by the run's time. Raw tokens/s ratios are 1-3 points lower (`raw_speedup` in the CSV) and show the same trend.
 
 | batch | max output tokens | CoverSpec | no coverage | k only | simple rule | best fixed |
 |---|---|---|---|---|---|---|
-| 16 | 16K | 1.05x (1.04-1.05) | 1.07x (1.05-1.08) | 1.03x (0.98-1.06) | 1.09x (1.07-1.10) | 1.01x (1.00-1.01) |
-| 32 | 16K | 1.20x (1.19-1.22) | 1.25x (1.22-1.30) | 1.19x (1.18-1.21) | 1.25x (1.19-1.29) | 1.21x (1.20-1.23) |
-| 64 | 8K | 1.09x (1.08-1.10) | 1.17x (1.12-1.19) | 1.10x (1.08-1.12) | 1.17x (1.16-1.18) | 1.11x (1.08-1.14) |
-| 128 | 3K | 0.86x (0.85-0.88) | 0.92x (0.90-0.94) | 0.88x (0.84-0.92) | 0.96x (0.94-0.98) | 0.92x (0.92-0.93) |
+| 16 | 16K | 1.06x (1.05-1.06) | 1.08x (1.07-1.09) | 1.05x (1.00-1.08) | 1.10x (1.08-1.11) | 1.03x (1.03-1.03) |
+| 32 | 16K | 1.22x (1.21-1.23) | 1.27x (1.24-1.32) | 1.21x (1.19-1.23) | 1.26x (1.21-1.31) | 1.23x (1.22-1.25) |
+| 64 | 8K | 1.11x (1.10-1.11) | 1.19x (1.14-1.21) | 1.12x (1.10-1.14) | 1.19x (1.18-1.20) | 1.14x (1.10-1.16) |
+| 128 | 3K | 0.87x (0.86-0.89) | 0.93x (0.91-0.96) | 0.89x (0.85-0.93) | 0.98x (0.96-1.01) | 0.95x (0.95-0.96) |
 
 The same, split into math / code (mean of 3 seeds):
 
 | batch | max output tokens | CoverSpec | no coverage | k only | simple rule | best fixed |
 |---|---|---|---|---|---|---|
-| 16 | 16K | 1.04 / 1.05 | 1.03 / 1.11 | 1.04 / 1.03 | 1.06 / 1.12 | 1.02 / 1.00 |
-| 32 | 16K | 1.23 / 1.18 | 1.26 / 1.24 | 1.23 / 1.16 | 1.27 / 1.23 | 1.23 / 1.18 |
-| 64 | 8K | 1.09 / 1.09 | 1.16 / 1.17 | 1.11 / 1.09 | 1.17 / 1.17 | 1.16 / 1.07 |
-| 128 | 3K | 0.86 / 0.86 | 0.90 / 0.93 | 0.88 / 0.87 | 0.93 / 0.99 | 0.96 / 0.89 |
+| 16 | 16K | 1.05 / 1.07 | 1.04 / 1.12 | 1.05 / 1.04 | 1.07 / 1.13 | 1.04 / 1.02 |
+| 32 | 16K | 1.25 / 1.19 | 1.28 / 1.25 | 1.25 / 1.17 | 1.29 / 1.24 | 1.25 / 1.21 |
+| 64 | 8K | 1.11 / 1.11 | 1.18 / 1.19 | 1.13 / 1.11 | 1.20 / 1.18 | 1.18 / 1.10 |
+| 128 | 3K | 0.87 / 0.88 | 0.91 / 0.94 | 0.90 / 0.89 | 0.96 / 1.01 | 0.99 / 0.91 |
 
 **Why gains peak at 32.** Drafting saves cache reads, which grow with context, but costs extra compute for every request in the batch.
 From 16 to 32, requests are equally long (7.4K tokens of context on average) and the batch holds about twice the context, so there is more
 to save. Batch 64 and 128 needed lower output caps to fit in memory, so requests average only 4.2K and 1.8K tokens: gains shrink at 64,
-and at 128 every method is slower than vanilla. Batch size and output length change together there, so this is not a clean batch-size effect.
+and at 128 every method is slower than vanilla on average. Batch size and output length change together there, so this is not a clean batch-size effect.
 Chat is in the CSV too, but its measured speedups are distorted by answer length (best fixed
 on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat from the batch-size file.
 
@@ -195,12 +196,12 @@ on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat 
 |---|---|---|
 | [figures/a100/batch_sizes_avg.csv](figures/a100/batch_sizes_avg.csv) | batch size, method | average speedup vs batch size, with min and max over seeds |
 | [figures/a100/batch_context.csv](figures/a100/batch_context.csv) | batch size | average context per request and per batch, from [analysis/a100_batch_context.py](analysis/a100_batch_context.py) |
-| [figures/a100/batch_sizes.csv](figures/a100/batch_sizes.csv) | batch size, workload, seed, method | speedup vs batch size (math and code) |
+| [figures/a100/batch_sizes.csv](figures/a100/batch_sizes.csv) | batch size, workload, seed, method | speedup vs batch size (math and code): `adjusted` is like-for-like, `speedup` is raw |
 | [figures/a100/why_speedup.csv](figures/a100/why_speedup.csv) | workload, seed, method, context bin, speculating or not | batch 16: like-for-like speedup = sum of `vanilla_ms` / sum of `ms` |
 | [figures/a100/table_like_for_like.md](figures/a100/table_like_for_like.md) | method | the batch-16 table above |
 | [figures/a6000/runs.csv](figures/a6000/runs.csv), [figures/a6000/why_speedup.csv](figures/a6000/why_speedup.csv) | same layouts | the A6000 results |
 
-`speedup` is always tokens/s divided by vanilla's at the same seed, batch size and GPU. Scripts:
+`speedup` is tokens/s divided by vanilla's at the same seed, batch size and GPU, except in `batch_sizes_avg.csv`, where it is like-for-like. Scripts:
 [analysis/a100_batch_sizes.py](analysis/a100_batch_sizes.py), [analysis/a100_batch_table.py](analysis/a100_batch_table.py), [analysis/why_speedup.py](analysis/why_speedup.py) (`a100`).
 Per-run summaries: `a100/results*/` (batch 16: `results`, `results_live`, `results_control`; larger: `results_bs32`, `results_bs64`, `results_bs128`).
 
