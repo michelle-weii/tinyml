@@ -1,0 +1,23 @@
+{
+  "model": "Qwen3-1.7B",
+  "gpu": "A100-80GB",
+  "workload": "math",
+  "policy": "fixed_k8_b10",
+  "k": 8,
+  "b": 0.1,
+  "seed": 1,
+  "split": "test",
+  "batch_size": 32,
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 2,
+  "max_new_tokens": 16384,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0
+}

@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "predictors/Qwen3-1.7B/full.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 29.484833654991235,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1093750,
+  "logged_tokens": 1093650,
+  "cycle_s": 396.5536858319829,
+  "prefill_s": 0.5607636089989683,
+  "logging_s": 1.834504108017427,
+  "wall_s": 398.95737884500704,
+  "tok_per_s_cycles": 2757.8863570653384,
+  "tok_per_s_wall": 2741.520919268212,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 430432,
+      "max_output": 8192,
+      "wall_s": 145.52167358700535,
+      "capped": 39,
+      "cycles": 3307,
+      "cycle_ms": 144555.9660371655,
+      "logged_tokens": 430392,
+      "prefill_ms": 213.38530399953015,
+      "logging_ms": 749.9002428376116
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 447045,
+      "max_output": 8192,
+      "wall_s": 151.25768706901,
+      "capped": 43,
+      "cycles": 3298,
+      "cycle_ms": 150358.20145662,
+      "logged_tokens": 447002,
+      "prefill_ms": 243.51445600041188,
+      "logging_ms": 653.5288143786602
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 216273,
+      "max_output": 8192,
+      "wall_s": 102.1780181889917,
+      "capped": 17,
+      "cycles": 3768,
+      "cycle_ms": 101639.51833819738,
+      "logged_tokens": 216256,
+      "prefill_ms": 103.86384899902623,
+      "logging_ms": 431.07505080115516
+    }
+  ]
+}

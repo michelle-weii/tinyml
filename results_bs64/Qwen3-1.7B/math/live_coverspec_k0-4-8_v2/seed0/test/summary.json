@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "predictors/Qwen3-1.7B/full.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 30.150964266998926,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1093293,
+  "logged_tokens": 1093188,
+  "cycle_s": 421.9256394076656,
+  "prefill_s": 0.5702443310001399,
+  "logging_s": 1.8891924713243498,
+  "wall_s": 424.3949570179975,
+  "tok_per_s_cycles": 2590.949442026582,
+  "tok_per_s_wall": 2576.1215629940584,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 435114,
+      "max_output": 8192,
+      "wall_s": 157.28919119900092,
+      "capped": 42,
+      "cycles": 3393,
+      "cycle_ms": 156332.40762156493,
+      "logged_tokens": 435072,
+      "prefill_ms": 217.54630100622308,
+      "logging_ms": 736.4257454319159
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 443232,
+      "max_output": 8192,
+      "wall_s": 158.021941109997,
+      "capped": 43,
+      "cycles": 3443,
+      "cycle_ms": 157040.79505735717,
+      "logged_tokens": 443187,
+      "prefill_ms": 246.46711599780247,
+      "logging_ms": 732.243734630174
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 214947,
+      "max_output": 8192,
+      "wall_s": 109.0838247089996,
+      "capped": 17,
+      "cycles": 3926,
+      "cycle_ms": 108552.43672874349,
+      "logged_tokens": 214929,
+      "prefill_ms": 106.2309139961144,
+      "logging_ms": 420.5229912622599
+    }
+  ]
+}

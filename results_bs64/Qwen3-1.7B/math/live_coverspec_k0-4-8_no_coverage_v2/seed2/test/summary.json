@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "predictors/Qwen3-1.7B/no_coverage.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 29.97575635499379,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1089093,
+  "logged_tokens": 1088990,
+  "cycle_s": 375.87987310365133,
+  "prefill_s": 0.5662294250068953,
+  "logging_s": 23.06348914936825,
+  "wall_s": 399.51916861199425,
+  "tok_per_s_cycles": 2897.1756082819147,
+  "tok_per_s_wall": 2726.009377181367,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 431945,
+      "max_output": 8192,
+      "wall_s": 146.60384894399613,
+      "capped": 40,
+      "cycles": 3370,
+      "cycle_ms": 137311.39751289447,
+      "logged_tokens": 431904,
+      "prefill_ms": 215.5622379941633,
+      "logging_ms": 9074.007291113958
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 445805,
+      "max_output": 8192,
+      "wall_s": 151.56879288899654,
+      "capped": 44,
+      "cycles": 3407,
+      "cycle_ms": 141742.7828405489,
+      "logged_tokens": 445761,
+      "prefill_ms": 244.30897500133142,
+      "logging_ms": 9579.276279459009
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 211343,
+      "max_output": 8192,
+      "wall_s": 101.34652677900158,
+      "capped": 18,
+      "cycles": 3893,
+      "cycle_ms": 96825.69275020796,
+      "logged_tokens": 211325,
+      "prefill_ms": 106.35821201140061,
+      "logging_ms": 4410.205578795285
+    }
+  ]
+}
