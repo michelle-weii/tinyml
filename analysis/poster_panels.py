@@ -16,6 +16,7 @@ import pandas as pd  # noqa: E402
 
 GPU = sys.argv[1]
 OUT = f"figures/{GPU}"
+TAG = "Qwen3-1.7B · " + {"a6000": "A6000", "a100": "A100-80GB"}.get(GPU, GPU.upper()) + " · batch 16"
 INK, MUTED, GRID, BLUE, ORANGE = "#191919", "#666666", "#e7e7e7", "#257de0", "#f47230"
 WL = ["math", "AIME 2026", "code", "chat"]
 BINS = ["<16K", "16-32K", "32-64K", "64-128K", ">128K"]
@@ -39,11 +40,12 @@ def poster_table(t):
     n = sum(len(r) for _, r in ROWS) + len(ROWS) + 1
     fig, ax = plt.subplots(figsize=(7.4, 0.42 * n))
     ax.set_xlim(0, 1)
-    ax.set_ylim(n, 0)
+    ax.set_ylim(n, -0.8)
     ax.axis("off")
     cols = np.linspace(0.44, 0.94, 5)
     for c, h in zip(cols, ["math", "AIME", "code", "chat", "avg*"]):
         ax.text(c, 0.5, h, ha="center", va="center", color=MUTED, fontsize=12.5)
+    ax.text(0.005, -0.35, TAG, va="center", color=INK, fontsize=12.5, fontweight="bold")
     ax.axhline(1, color="#c2c2c2", lw=1)
     y = 1
     for group, rows in ROWS:
@@ -84,6 +86,7 @@ def poster_why(t):
     axes[0, 0].text(4.3, 1.02, "vanilla", fontsize=10.5, color=MUTED, ha="right", va="bottom")
     h, l = axes[0, 0].get_legend_handles_labels()
     fig.legend(h[::-1], l[::-1], frameon=False, ncol=2, loc="upper center", bbox_to_anchor=(0.53, 1.04))
+    fig.text(0.01, 1.09, TAG, fontsize=13, fontweight="bold", color=INK, ha="left")
     fig.supylabel("speedup over vanilla", fontsize=13, color=MUTED)
     fig.supxlabel("context held by the whole batch (thousands of tokens)", fontsize=13, color=MUTED)
     fig.tight_layout()
