@@ -153,8 +153,8 @@ are accepted up to the first rejection, so the output distribution is unchanged.
 \end{center}
 \vspace{0.3cm}
 \begin{infobox}\small\raggedright
-\textbf{\color{cblue}Draft length \textit{k}:} a larger $k$ yields more tokens per full read, but more are wasted when a draft is rejected.\par\vspace{0.3cm}
-\textbf{\color{cblue}Cache budget \textit{b}:} a larger $b$ makes drafts more accurate, but each draft step reads more memory.
+\textbf{\color{cblue}Draft length \textit{k}:} larger $k$ yields more tokens per full read, but more are wasted when a draft is rejected.\par\vspace{0.3cm}
+\textbf{\color{cblue}Cache budget \textit{b}:} larger $b$ makes drafts more accurate but reads more of the cache.
 \end{infobox}
 \gap
 {\small
@@ -200,20 +200,20 @@ threshold on the A6000 and a higher one (about 64K) on the A100.}
 \begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
 \begin{card}{Results (continued)}
 \sub{Example live run: speculation starts once the context is long}
-\figs{0.85}{fig2_live_run}
+\figs{0.76}{fig2_live_run}
 \capt{Figure 2}{One batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} chosen draft length (0 means no speculation).
 \textbf{Middle:} tokens generated per request at each step. \textbf{Bottom:} attention coverage at the chosen budget. Speculation stays off until the batch
 holds about 30K tokens; CoverSpec then drafts 4 tokens per step, and later 8.}
 \vspace{0.5cm}
 \sub{Batch size: gains peak at 32 and shrink at larger batches}
-\figs{0.85}{fig3_batch_sizes}
+\figs{0.76}{fig3_batch_sizes}
 \capt{Figure 3}{Speedup over plain decoding at batch sizes 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, mean of math and code, 3 seeds). Speculation saves
 cache reads, which grow with context, but adds compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
 \textbf{64 and 128:} outputs were capped at 8K and 3K tokens to fit in memory, so each request saves less. At 128, speculation costs more than it saves.
 Speedups are adjusted for output length, as in Table 1.}
 \vspace{0.5cm}
 \sub{Cost model\strut}
-\figs{0.85}{fig4_cache_read_share}
+\figs{0.76}{fig4_cache_read_share}
 \capt{Figure 4}{Fraction of a draft step's time spent reading the KV cache, by total context in the batch, from our fitted timing models. Each line is a
 cache budget. In our 1.7B runs this fraction is only 13--22\% at $b=10\%$, so tuning the budget, or using coverage to choose it, has little time to save.}
 \end{card}
@@ -225,8 +225,10 @@ cache budget. In our 1.7B runs this fraction is only 13--22\% at $b=10\%$, so tu
   \item \textbf{Finding 2:} On short chat outputs, the gain comes from not speculating. CoverSpec reaches 1.01x, compared with 0.83x for the
         \mbox{best fixed ($k$, $b$)} (A6000).
   \item \textbf{Finding 3:} Deciding when to speculate matters more than tuning $k$ and $b$. A simple context-length rule reaches 1.19x on the
-        A6000 and 1.07x on the A100, compared with 1.16x and 1.00x for CoverSpec, and removing coverage or fixing $b$ at 10\% changes CoverSpec's
-        average by at most 3\%.
+        A6000 and 1.07x on the A100, compared with 1.16x and 1.00x for CoverSpec, but its threshold has to be tuned for each workload and GPU
+        (from 16K to 64K tokens, and never for chat on the A100). Removing coverage or fixing $b$ at 10\% changes CoverSpec's average by at most 3\%.
+        Per-step acceptance is hard to predict (96--98\% of its variance is within a request, and consecutive steps are nearly uncorrelated),
+        so a learned predictor has little to gain over a rule.
 \end{itemize}}
 \vspace{0.4cm}
 {\footnotesize\raggedright
