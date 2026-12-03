@@ -62,6 +62,7 @@
 </header>
 <div class="banner" id="banner">Test data: these logs were generated to build this page, with random acceptance. They are not results. Regenerate <code>demo/data.js</code> from real runs (see <code>analysis/demo_data.py</code>).</div>
 <div class="controls" id="controls">
+  <select id="workload" title="which run to replay"><option value="math">math</option><option value="code">code</option></select>
   <button class="primary" id="play">Play</button>
   <button id="back" title="previous step (←)">◀ step</button>
   <button id="fwd" title="next step (→)">step ▶</button>
@@ -121,9 +122,19 @@
   </div>
 </main>
 <div class="tip" id="tip"></div>
-<script src="data.js"></script>
 <script>
-(function () {
+// data_<workload>.js (from analysis/demo_data.py) sets window.DEMO; ?w=code picks the code run, data.js is the fallback
+const WORKLOAD = new URLSearchParams(location.search).get("w") || "math";
+function loadData(names) {
+  if (!names.length) { start(); return; }
+  const el = document.createElement("script");
+  el.src = names[0];
+  el.onload = () => start();
+  el.onerror = () => loadData(names.slice(1));
+  document.head.appendChild(el);
+}
+loadData([`data_${WORKLOAD}.js`, "data.js"]);
+function start() {
   const D = window.DEMO;
   if (!D) {
     document.getElementById("main").innerHTML = '<div class="missing">No data yet. Create <code>demo/data.js</code> with<br><br><code>python analysis/demo_data.py &lt;live CoverSpec run dir&gt; &lt;plain-decoding run dir&gt;</code><br><br>then reload this page.</div>';
@@ -168,6 +179,8 @@
   let maxCtx = 0; for (let i = 0; i < N; i++) maxCtx = Math.max(maxCtx, ctx[i]);
 
   // ---------------------------------------------------------------- header
+  const wsel = document.getElementById("workload");
+  wsel.value = WORKLOAD; wsel.onchange = () => { location.search = "?w=" + wsel.value; };
   const m = D.meta;
   document.getElementById("sub").textContent = `${m.model} on ${m.gpu} · ${m.workload}, ${m.split} prompts · batch ${m.batch} (${R} requests) · seed ${m.seed} · ${fmt(N)} CoverSpec steps vs ${fmt(V)} plain-decoding steps`;
   if (m.test_data) document.getElementById("banner").style.display = "block";
@@ -322,7 +335,7 @@
   function lowerBound(a, x) { let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
   window.addEventListener("resize", render);
   render();
-})();
+}
 </script>
 </body>
 </html>
