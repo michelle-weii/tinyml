@@ -224,16 +224,13 @@ cache budget. In our 1.7B runs this fraction is only 13--22\% at $b=10\%$, so tu
 \end{itemize}}
 \vspace{0.4cm}
 {\footnotesize\raggedright
-\textbf{\color{cblue}Limitations.} Our full comparison covers one model (Qwen3-1.7B) at batch size 16, the largest batch whose 16K-token outputs fit
-on the A6000. On the faster A100 there is less to gain (1.00x on average), and earlier runs with Qwen3-8B on the A100 reached only 0.93x. Speedups
-for the same method differ by 10--20\% between seeds, so gaps of a few percent are not meaningful with 3 seeds. On the A6000, 35--60\% of math,
-code and AIME outputs hit the 16K cap, and the larger-batch runs needed shorter caps (8K and 3K), so batch size and output length change together
-in Figure 3. Finally, a step with speculation off still runs about 9\% slower than plain decoding, which eats into the gains on short outputs.\par
+\textbf{\color{cblue}Limitations.} The full comparison uses one model (Qwen3-1.7B) at batch size 16. Gains are smaller on the faster A100
+(1.00x) and on Qwen3-8B (0.93x). Seeds vary by 10--20\%, so gaps of a few percent are ties, and 35--60\% of math, code and AIME outputs hit the
+16K cap.\par
 \vspace{0.3cm}
-\textbf{\color{cblue}Future work.} Coverage and an adaptive budget should matter once cache reads dominate a draft step. For Qwen3-1.7B at
-$b = 10\%$ this happens at roughly 460K tokens of total context, beyond what our batch-16 runs reach, so we plan to test longer outputs and
-larger batches on GPUs with more memory. We would also like to make the speculation-off path as cheap as plain
-decoding, allow $k$ to differ per request under continuous batching, and run the full comparison on larger models.\par}
+\textbf{\color{cblue}Future work.} Coverage and an adaptive budget should start to matter past about 460K tokens of batch context, where cache
+reads dominate a draft step. We plan to test larger batches and longer outputs, and to make the speculation-off step (now about 9\% slower than
+plain decoding) as cheap as plain decoding.\par}
 \end{card}
 \vfill
 \begin{card}{References}
