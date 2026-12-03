@@ -7,6 +7,10 @@ replay simulator built from logged runs (simulated numbers leave out predictor a
 **Start with the A6000 results right below:** they are the current results. Everything under [Older notes](#older-notes-may-be-out-of-date)
 is kept for reference only. **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
+**Poster:** [PDF](poster/coverspec_poster.pdf), [LaTeX](poster/coverspec_poster.tex). Every figure is also a PNG and PDF in
+[poster/visuals/](poster/visuals/), drawn from the CSVs in `figures/` by [poster/make_results.py](poster/make_results.py). To rebuild:
+`python poster/make_results.py && bash poster/make_pngs.sh && bash poster/make_poster.sh`.
+
 ## A6000 results (Qwen3-1.7B, batch 16): use these for the poster
 Everything in this section was trained, tuned and measured on A6000 GPUs. These are real GPU runs with every cost counted, not
 simulations. Don't mix them with A100 numbers: vanilla is about 2x faster there, so speedups are smaller. A100 runs are in
@@ -173,7 +177,7 @@ The same, split into math / code (mean of 3 seeds):
 | 128 | 3K | 0.86 / 0.86 | 0.90 / 0.93 | 0.88 / 0.87 | 0.93 / 0.99 | 0.96 / 0.89 |
 
 **Only batch 16 and 32 are directly comparable.** Batch 64 and 128 needed a lower output cap to fit in memory, so their requests stay
-shorter, which by itself hurts speculation. Chat is in the CSV too, but its measured speedups are distorted by answer length (best fixed
+shorter and the effect of batch size can't be separated from the effect of output length. Chat is in the CSV too, but its measured speedups are distorted by answer length (best fixed
 on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat from the batch-size file.
 
 ### What we can say
