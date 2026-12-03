@@ -176,8 +176,11 @@ The same, split into math / code (mean of 3 seeds):
 | 64 | 8K | 1.09 / 1.09 | 1.16 / 1.17 | 1.11 / 1.09 | 1.17 / 1.17 | 1.16 / 1.07 |
 | 128 | 3K | 0.86 / 0.86 | 0.90 / 0.93 | 0.88 / 0.87 | 0.93 / 0.99 | 0.96 / 0.89 |
 
-**Only batch 16 and 32 are directly comparable.** Batch 64 and 128 needed a lower output cap to fit in memory, so their requests stay
-shorter and the effect of batch size can't be separated from the effect of output length. Chat is in the CSV too, but its measured speedups are distorted by answer length (best fixed
+**Why gains peak at 32.** Drafting saves cache reads, which grow with context, but costs extra compute for every request in the batch.
+From 16 to 32, requests are equally long (7.4K tokens of context on average) and the batch holds about twice the context, so there is more
+to save. Batch 64 and 128 needed lower output caps to fit in memory, so requests average only 4.2K and 1.8K tokens: gains shrink at 64,
+and at 128 every method is slower than vanilla. Batch size and output length change together there, so this is not a clean batch-size effect.
+Chat is in the CSV too, but its measured speedups are distorted by answer length (best fixed
 on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat from the batch-size file.
 
 ### What we can say
@@ -191,6 +194,7 @@ on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat 
 | file | one row per | use it for |
 |---|---|---|
 | [figures/a100/batch_sizes_avg.csv](figures/a100/batch_sizes_avg.csv) | batch size, method | average speedup vs batch size, with min and max over seeds |
+| [figures/a100/batch_context.csv](figures/a100/batch_context.csv) | batch size | average context per request and per batch, from [analysis/a100_batch_context.py](analysis/a100_batch_context.py) |
 | [figures/a100/batch_sizes.csv](figures/a100/batch_sizes.csv) | batch size, workload, seed, method | speedup vs batch size (math and code) |
 | [figures/a100/why_speedup.csv](figures/a100/why_speedup.csv) | workload, seed, method, context bin, speculating or not | batch 16: like-for-like speedup = sum of `vanilla_ms` / sum of `ms` |
 | [figures/a100/table_like_for_like.md](figures/a100/table_like_for_like.md) | method | the batch-16 table above |
