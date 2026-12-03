@@ -87,13 +87,13 @@ def results_table(gpus, name):
         for g in gpus:
             c = cols[g]
             o.append(node((c[0] + c[-1]) / 2, 0, f"on {GPUS[g]}", "font=\\bfseries,text=cdeep"))
-            o.append(f"\\draw[cgold,line width=0.5mm] ({c[0] - 0.4},-0.26) -- ({c[-1] + 0.45},-0.26);")
+            o.append(f"\\draw[cblue,line width=0.5mm] ({c[0] - 0.4},-0.26) -- ({c[-1] + 0.45},-0.26);")
     else:
         o.append(node(0, 0, rf"Qwen3-1.7B $\cdot$ {GPUS[gpus[0]]} $\cdot$ batch 16", "anchor=west,text=cmute,font=\\sm\\bfseries"))
         o.append(node(x1, 0, r"speedup over plain decoding, mean of 3 seeds", "anchor=east,text=cmute,font=\\sm"))
     y = -0.62
     for gi, (g, ms) in enumerate(GROUPS):
-        o.append(node(0, y, g if not two or gi else "Learned (ours)", "anchor=west,text=cblue,font=\\bfseries"))
+        o.append(node(0, y, g if not two or gi else "Learned (ours)", "anchor=west,text=cblue,font=\\headfont"))
         if gi == 0:
             o += [node(c, y, h, "text=cmute,font=\\sm") for gpu in gpus for c, h in zip(cols[gpu], heads)]
         o.append(f"\\draw[cblue,line width=0.4mm] (0,{y - 0.3:.3f}) -- ({x1},{y - 0.3:.3f});")
@@ -101,7 +101,7 @@ def results_table(gpus, name):
         for m, label in ms:
             main = m == "CoverSpec"
             if main:
-                o.append(f"\\fill[ccream] (0,{y - 0.26:.3f}) rectangle ({x1},{y + 0.26:.3f});\\fill[cgold] (0,{y - 0.26:.3f}) rectangle (0.12,{y + 0.26:.3f});")
+                o.append(f"\\fill[cpale] (0,{y - 0.26:.3f}) rectangle ({x1},{y + 0.26:.3f});\\fill[cblue] (0,{y - 0.26:.3f}) rectangle (0.12,{y + 0.26:.3f});")
             o.append(node(0.35, y, rf"\textbf{{{label}}}" if main else label, "anchor=west"))
             for gpu in gpus:
                 v = method_rows(gpu, m)
@@ -140,8 +140,8 @@ def draw_speedup(o, gpu, y0, H, names=True, ticks=True, lo=0.6, hi=1.7):
         if names:
             o.append(node(x, y0 + H + 0.18, w, "anchor=west,font=\\bfseries"))
         o += [f"\\draw[cpale,line width=0.25mm] ({x:.3f},{Y(v):.3f}) -- ({x + n * U:.3f},{Y(v):.3f});" for v in (0.75, 1.25, 1.5)]
-        o.append(f"\\draw[cred,line width=0.4mm,dashed] ({x:.3f},{Y(1):.3f}) -- ({x + n * U:.3f},{Y(1):.3f});")
-        for m, c in (("Best fixed (k, b) on dev", "cgold"), ("CoverSpec", "cblue")):
+        o.append(f"\\draw[cgray,line width=0.5mm,dashed] ({x:.3f},{Y(1):.3f}) -- ({x + n * U:.3f},{Y(1):.3f});")
+        for m, c in (("Best fixed (k, b) on dev", "caccent"), ("CoverSpec", "cblue")):
             p = [(x + (i + 0.5) * U, Y(speedup(gpu, m, w, b))) for i, b in enumerate(BINS[:n])]
             o.append(f"\\draw[{c},line width=0.7mm,line join=round] " + " -- ".join(f"({a:.3f},{b:.3f})" for a, b in p) + ";")
             o += [f"\\filldraw[fill={c},draw=white,line width=0.25mm] ({a:.3f},{b:.3f}) circle (0.12);" for a, b in p]
@@ -158,7 +158,7 @@ def draw_share(o, gpu, y0, H, names=True, ticks=True, label=r"\% of steps that\\
             o.append(node(x, y0 + H + 0.65, w, "anchor=west,font=\\bfseries"))
         first = min(rule_from(gpu, w), n)
         if first < n:
-            o.append(f"\\fill[cgold!30] ({x + first * U:.3f},{y0}) rectangle ({x + n * U:.3f},{y0 + H + 0.34});")
+            o.append(f"\\fill[clight] ({x + first * U:.3f},{y0}) rectangle ({x + n * U:.3f},{y0 + H + 0.34});")
         o += [f"\\draw[cdeep!15,line width=0.25mm] ({x:.3f},{y0 + v / 100 * H:.3f}) -- ({x + n * U:.3f},{y0 + v / 100 * H:.3f});" for v in (50, 100)]
         v = [speculating(gpu, w, b) for b in BINS[:n]]
         print(gpu, w, [round(a) for a in v], "rule from bin", first)
@@ -174,17 +174,17 @@ XT = "context held by the whole batch (thousands of tokens)"
 
 
 def legend_lines(o, x, y):
-    for c, t, w in (("cblue", "CoverSpec", 2.5), ("cgold", "best fixed ($k$, $b$)", 3.2)):
+    for c, t, w in (("cblue", "CoverSpec", 2.5), ("caccent", "best fixed ($k$, $b$)", 3.2)):
         o.append(f"\\draw[{c},line width=0.7mm] ({x},{y}) -- ({x + 0.6},{y});\\fill[{c}] ({x + 0.3},{y}) circle (0.11);")
         o.append(node(x + 0.72, y, t, "anchor=west,font=\\sm"))
         x += w
-    o.append(f"\\draw[cred,line width=0.4mm,dashed] ({x},{y}) -- ({x + 0.6},{y});")
+    o.append(f"\\draw[cgray,line width=0.5mm,dashed] ({x},{y}) -- ({x + 0.6},{y});")
     o.append(node(x + 0.72, y, "plain decoding", "anchor=west,font=\\sm"))
 
 
 def legend_bars(o, x, y, w=3.9):
     o += [f"\\fill[cblue] ({x},{y - 0.1}) rectangle ++(0.45,0.2);", node(x + 0.57, y, "CoverSpec speculates", "anchor=west,font=\\sm"),
-          f"\\fill[cgold!30] ({x + w},{y - 0.1}) rectangle ++(0.45,0.2);", node(x + w + 0.57, y, "simple rule speculates", "anchor=west,font=\\sm")]
+          f"\\fill[clight] ({x + w},{y - 0.1}) rectangle ++(0.45,0.2);", node(x + w + 0.57, y, "simple rule speculates", "anchor=west,font=\\sm")]
 
 
 def tag(gpu, y):
@@ -212,7 +212,7 @@ def context_both():
     y = -0.95
     for gpu in GPUS:
         o.append(node(0, y, f"on {GPUS[gpu]}", "anchor=west,font=\\bfseries,text=cdeep"))
-        o.append(f"\\draw[cgold,line width=0.5mm] (0,{y - 0.26:.3f}) -- (14.2,{y - 0.26:.3f});")
+        o.append(f"\\draw[cblue,line width=0.4mm] (0,{y - 0.26:.3f}) -- (14.2,{y - 0.26:.3f});")
         top = y - (0.75 if gpu == "a6000" else 0.45)          # workload names only once, above the first row
         draw_speedup(o, gpu, top - 1.7, 1.7, names=gpu == "a6000", ticks=False)
         draw_share(o, gpu, top - 2.9, 0.75, names=False, ticks=gpu == "a100", label=r"\% on")
@@ -233,7 +233,7 @@ def live_run():
     for name, y0, H, lo, hi, tk in (("draft\\\\length $k$", 0, 1.1, 0, 8.6, (0, 4, 8)), (r"tokens per\\request", -1.65, 1.25, 0, 8.6, (1, 4, 8)),
                                     ("coverage", -3.2, 1.1, 0.84, 0.97, (0.85, 0.9, 0.95))):
         Y = lambda v: y0 + (v - lo) / (hi - lo) * H
-        o.append(f"\\fill[cpale] ({L},{y0}) rectangle ({X(on):.3f},{y0 + H});")
+        o.append(f"\\fill[clight] ({L},{y0}) rectangle ({X(on):.3f},{y0 + H});")
         o += [f"\\draw[cdeep!15,line width=0.25mm] ({L},{Y(v):.3f}) -- ({L + W},{Y(v):.3f});" for v in tk]
         o += [node(L - 0.12, Y(v), f"{v:.2f}" if v < 1 and v else f"{v:g}", "anchor=east,text=cmute,font=\\xs") for v in tk]
         o.append(node(0.2, y0 + H / 2, name, "rotate=90,align=center,text=cmute,font=\\sm"))
@@ -249,7 +249,7 @@ def live_run():
             o.append("\\draw[cblue,line width=0.5mm,line join=round] " + " -- ".join(f"({a:.3f},{b:.3f})" for a, b in p) + ";")
             o.append(node((L + X(on)) / 2, y0 + H / 2 + 0.1, "speculation off", "text=cdeep,font=\\sm\\bfseries"))
         else:
-            key, c = ("tokens", "cgold") if y0 > -2 else ("coverage", "cred")
+            key, c = ("tokens", "caccent") if y0 > -2 else ("coverage", "cblue")
             seg = []
             for a in range(0, n, size):
                 v = [r[key] for r in t[a:a + size] if r[key] is not None]
@@ -266,16 +266,16 @@ def kv_share():
     """Share of a draft step's time spent reading the KV cache: b x / (b x + n), n from the fitted timing model (sim/crossover.py)."""
     r = {x["model"]: x for x in csv.DictReader(open(f"{FIG}/crossover/crossover.csv"))}
     L, W, G, H, o = 1.45, 5.0, 0.75, 2.2, []
-    shades = [("0.02", "2\\%", "cblue!40"), ("0.05", "5\\%", "cblue"), ("0.1", "10\\%", "cdeep")]
+    shades = [("0.02", "2\\%", "cgray!70"), ("0.05", "5\\%", "caccent"), ("0.1", "10\\%", "cdeep")]
     for j, (m, gpu) in enumerate((("Qwen3-1.7B", "A6000"), ("Qwen3-8B", "A100"))):
         d, x0 = r[m], L + j * (W + G)
         assert d["gpu"].startswith(gpu)
         nfit, cap = float(d["crossover_draft_tokens_fit"]), float(d["kv_capacity_tokens"])
         X = lambda v: x0 + (math.log10(v) - 4) / (6 - 4) * W
         o.append(node(x0, H + 0.25, rf"{m} on {gpu}", "anchor=west,font=\\bfseries"))
-        o.append(f"\\fill[cgold!30] ({X(float(d['batch16_sum_context_median'])):.3f},0) rectangle ({X(float(d['batch16_sum_context_p90'])):.3f},{H});")
+        o.append(f"\\fill[clight] ({X(float(d['batch16_sum_context_median'])):.3f},0) rectangle ({X(float(d['batch16_sum_context_p90'])):.3f},{H});")
         o += [f"\\draw[cdeep!15,line width=0.25mm] ({x0},{v / 100 * H:.3f}) -- ({x0 + W},{v / 100 * H:.3f});" for v in (0, 25, 50, 75, 100)]
-        o.append(f"\\draw[cred,line width=0.4mm,dashed] ({X(cap):.3f},0) -- ({X(cap):.3f},{H});")
+        o.append(f"\\draw[cgray,line width=0.5mm,dashed] ({X(cap):.3f},0) -- ({X(cap):.3f},{H});")
         for b, lab, c in shades:
             p = [(10 ** (4 + i / 30), ) for i in range(61)]
             o.append(f"\\draw[{c},line width=0.65mm] " + " -- ".join(f"({X(v):.3f},{float(b) * v / (float(b) * v + nfit) * H:.3f})" for v, in p) + ";")
@@ -289,33 +289,33 @@ def kv_share():
     for b, lab, c in reversed(shades):
         o += [f"\\draw[{c},line width=0.65mm] ({x:.3f},{y:.3f}) -- ({x + 0.4:.3f},{y:.3f});", node(x + 0.5, y, f"$b=$ {lab}", "anchor=west,font=\\xs")]
         y -= 0.38
-    o += [f"\\fill[cgold!30] ({x:.3f},{y - 0.3:.3f}) rectangle ++(0.4,0.3);", node(x + 0.5, y - 0.15, r"our\\runs", "anchor=west,align=left,font=\\xs"),
-          f"\\draw[cred,line width=0.4mm,dashed] ({x + 0.2:.3f},{y - 1.15:.3f}) -- ++(0,0.5);", node(x + 0.5, y - 0.9, r"memory\\limit", "anchor=west,align=left,font=\\xs")]
+    o += [f"\\fill[clight] ({x:.3f},{y - 0.3:.3f}) rectangle ++(0.4,0.3);", node(x + 0.5, y - 0.15, r"our\\runs", "anchor=west,align=left,font=\\xs"),
+          f"\\draw[cgray,line width=0.5mm,dashed] ({x + 0.2:.3f},{y - 1.15:.3f}) -- ++(0,0.5);", node(x + 0.5, y - 0.9, r"memory\\limit", "anchor=west,align=left,font=\\xs")]
     write("kv_share", "Share of a draft step spent reading the KV cache", o)
 
 
 def dot(c, x, y):
-    """Filled dot; hollow for the simple rule, so it can't be mistaken for CoverSpec."""
-    style = "fill=white,draw=cdeep,line width=0.55mm" if c == "cdeep" else f"fill={c},draw=white,line width=0.25mm"
-    return f"\\filldraw[{style}] ({x:.3f},{y:.3f}) circle ({0.11 if c == 'cdeep' else 0.14});"
+    if c == "hollow":                # simple rule: a ring, so two blues are enough for three methods
+        return f"\\filldraw[fill=white,draw=cgray,line width=0.6mm] ({x:.3f},{y:.3f}) circle (0.11);"
+    return f"\\filldraw[fill={c},draw=white,line width=0.25mm] ({x:.3f},{y:.3f}) circle (0.14);"
 
 
 def batch_sizes():
     H, lo, hi = 2.8, 0.72, 1.32
     Y = lambda v: (v - lo) / (hi - lo) * H
     r = {(int(x["batch"]), x["method"]): x for x in csv.DictReader(open(f"{FIG}/a100/batch_sizes_avg.csv"))}
-    S = [("CoverSpec", "cblue", "CoverSpec"), ("simple rule", "cdeep", "simple rule"), ("best fixed", "cgold", "best fixed ($k$, $b$)")]
+    S = [("CoverSpec", "cblue", "CoverSpec"), ("simple rule", "hollow", "simple rule"), ("best fixed", "caccent", "best fixed ($k$, $b$)")]
     o = [node(0, H + 0.75, r"Qwen3-1.7B $\cdot$ A100 $\cdot$ math and code", "anchor=west,text=cmute,font=\\sm\\bfseries")]
     lx = 5.2
     for (_, c, t), w in zip(S, (1.95, 2.05, 0)):
         o += [dot(c, lx, H + 0.75), node(lx + 0.22, H + 0.75, t, "anchor=west,font=\\sm")]
         lx += w
-    o.append(f"\\draw[cdeep,line width=0.4mm,dashed] (11.55,{H + 0.75}) -- (11.95,{H + 0.75});")
+    o.append(f"\\draw[cgray,line width=0.5mm,dashed] (11.55,{H + 0.75}) -- (11.95,{H + 0.75});")
     o.append(node(12.05, H + 0.75, "plain decoding", "anchor=west,font=\\sm"))
     o.append(node(0.12, H / 2, r"speedup over\\plain decoding", "rotate=90,align=center,text=cmute,font=\\sm"))
     for v in (0.8, 1.0, 1.2):
         o.append(node(LEFT - 0.12, Y(v), f"{v:.1f}", "anchor=east,text=cmute,font=\\xs"))
-        o.append(f"\\draw[{'cdeep,line width=0.4mm,dashed' if v == 1 else 'cpale,line width=0.25mm'}] ({LEFT},{Y(v):.3f}) -- (14.2,{Y(v):.3f});")
+        o.append(f"\\draw[{'cgray,line width=0.5mm,dashed' if v == 1 else 'cpale,line width=0.25mm'}] ({LEFT},{Y(v):.3f}) -- (14.2,{Y(v):.3f});")
     G = (14.2 - LEFT) / 4
     for i, (b, cap) in enumerate(((16, 16), (32, 16), (64, 8), (128, 3))):
         cx = LEFT + (i + 0.5) * G
@@ -323,7 +323,7 @@ def batch_sizes():
             x, d = cx + (j - 1) * 0.85, r[b, m]
             assert int(d["max_output_K"]) == cap
             a, l, h = (float(d[k]) for k in ("speedup", "min", "max"))
-            o.append(f"\\draw[{c},line width=0.6mm] ({x:.3f},{Y(l):.3f}) -- ({x:.3f},{Y(h):.3f});{dot(c, x, Y(a))}")
+            o.append(f"\\draw[{'cgray' if c == 'hollow' else c},line width=0.6mm] ({x:.3f},{Y(l):.3f}) -- ({x:.3f},{Y(h):.3f});{dot(c, x, Y(a))}")
             o.append(node(x, Y(l) - 0.27 if a < 1 else Y(h) + 0.25, f"{a:.2f}", "font=\\xs"))
         o.append(node(cx, -0.3, f"batch {b}", "font=\\bfseries"))
         o.append(node(cx, -0.72, f"{cap}K max output", "text=cmute,font=\\sm"))

@@ -1,30 +1,28 @@
-% Predictor & Adaptive Policy panel: data, coverage, loop. Compiles with pdfLaTeX, XeLaTeX or Tectonic; PNG: ../make_pngs.sh
+% Predictor & Adaptive Policy panel: data, coverage, loop. Compiles with XeLaTeX or Tectonic; PNG: ../make_pngs.sh
 \documentclass[border=3pt]{standalone}
-\usepackage{iftex}
-\usepackage{amsmath,amssymb}
-% Arial: the real font if arial.ttf and arialbd.ttf are next to this file (XeLaTeX / Tectonic), otherwise Helvetica, its near twin
-\ifPDFTeX
-  \usepackage[T1]{fontenc}
-  \usepackage{helvet}
-  \renewcommand{\familydefault}{\sfdefault}
-\else
-  \usepackage[no-math]{fontspec}
-  \IfFileExists{arial.ttf}%
-    {\setmainfont{arial.ttf}[BoldFont=arialbd.ttf]}%
-    {\setmainfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf]}
-\fi
+% fonts of the Gemini poster theme: Raleway titles, Lato text, LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
+\usepackage{amsmath}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
+\setsansfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
+\newfontfamily\headfont{Raleway-Bold.otf}[Numbers=Lining]
+\setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\definecolor{cblue}{HTML}{3F66B8}
-\definecolor{cdeep}{HTML}{24408A}
-\definecolor{cpale}{HTML}{E8EEFA}
-\definecolor{cgold}{HTML}{EFAF3C}
-\definecolor{ccream}{HTML}{FFF5DD}
-\definecolor{cred}{HTML}{A32A3A}
-\definecolor{cink}{HTML}{1D2640}
-\definecolor{cmute}{HTML}{5B6685}
+\definecolor{cblue}{HTML}{16468E}
+\definecolor{cdeep}{HTML}{16468E}
+\definecolor{cpale}{HTML}{E8F0F8}
+\definecolor{caccent}{HTML}{64B5EC}
+\definecolor{ctint}{HTML}{E6F3FD}
+\definecolor{cred}{HTML}{A31F34}
+\definecolor{cgray}{HTML}{8A8B8C}
+\definecolor{clight}{HTML}{E4E6E7}
+\definecolor{cskip}{HTML}{CBCFD2}
+\definecolor{cink}{HTML}{1B2530}
+\definecolor{cmute}{HTML}{56636F}
 \newcommand{\sm}{\fontsize{8}{9.6}\selectfont}
-\newcommand{\head}[2]{\node[anchor=west,inner sep=0pt,text=cblue,font=\fontsize{11}{13}\selectfont\bfseries] at (0,{#1}) {#2};
+\newcommand{\head}[2]{\node[anchor=west,inner sep=0pt,text=cblue,font=\fontsize{11}{13}\selectfont\headfont] at (0,{#1}) {#2};
   \draw[cblue,line width=0.4mm] (0,{#1-0.3}) -- (14.2,{#1-0.3});}
 % one attention bar: index, height, color
 \newcommand{\attn}[3]{\fill[#3,rounded corners=0.4mm] ({#1*0.78},-5.0) rectangle ++(0.62,{#2});}
@@ -32,7 +30,7 @@
 \begin{tikzpicture}[x=1cm,y=0.91cm,text=cink,
   box/.style={rectangle,rounded corners=1.5mm,align=center,inner sep=0.8mm},
   blue/.style={box,fill=cpale},
-  gold/.style={box,fill=ccream,draw=cgold,line width=0.35mm},
+  gold/.style={box,fill=ctint,draw=caccent,line width=0.35mm},
   inp/.style={box,minimum width=4.5cm,minimum height=0.53cm,font=\fontsize{9}{11}\selectfont},
   tag/.style={rectangle,rounded corners=1.9mm,minimum width=3.7cm,minimum height=0.5cm,inner sep=0pt,font=\sm\bfseries},
   flow/.style={-{Stealth[length=2.6mm,width=2.6mm]},cdeep,line width=0.55mm},
@@ -41,32 +39,32 @@
   \head{0}{Data we collected}
   \node[blue,minimum width=3.8cm,minimum height=1.82cm] at (1.9,-1.5) {\textbf{We ran SparseSpec}\\with fixed ($k$, $b$) and\\logged every cycle};
   \fill[cpale,rounded corners=1.5mm] (4.6,-1.45) rectangle (14.2,-0.5);
-  \fill[ccream,rounded corners=1.5mm] (4.6,-2.5) rectangle (14.2,-1.55);
+  \fill[ctint,rounded corners=1.5mm] (4.6,-2.5) rectangle (14.2,-1.55);
   \node[anchor=west,inner sep=0pt,align=left] at (4.85,-0.975) {\textbf{Was each draft token accepted?}\\[-1pt]{\sm\color{cmute}3.8M cycles: 350 prompts, 9 settings each}};
   \node[anchor=west,inner sep=0pt,align=left] at (4.85,-2.025) {\textbf{How long did each cycle take?}\\[-1pt]{\sm\color{cmute}timed separately on each GPU type}};
   \node[tag,fill=cblue,text=white] at (12.2,-0.975) {trains the predictor};
-  \node[tag,fill=cgold] at (12.2,-2.025) {fits the latency model $T$};
+  \node[tag,fill=caccent,text=cink] at (12.2,-2.025) {fits the latency model $T$};
   \draw[flow] (3.8,-0.975) -- (4.6,-0.975); \draw[flow] (3.8,-2.025) -- (4.6,-2.025);
   % ---- coverage (bar heights are attention shares x 3.4: 0.36 + 0.35 = 71% kept)
   \head{-3.05}{Coverage: how much attention the draft keeps}
-  \attn{0}{1.224}{cgold} \attn{1}{0.17}{cblue!30} \attn{2}{0.136}{cblue!30} \attn{3}{0.204}{cblue!30}
-  \attn{4}{0.102}{cblue!30} \attn{5}{0.17}{cblue!30} \attn{6}{0.204}{cblue!30} \attn{7}{1.19}{cgold}
+  \attn{0}{1.224}{caccent} \attn{1}{0.17}{cskip} \attn{2}{0.136}{cskip} \attn{3}{0.204}{cskip}
+  \attn{4}{0.102}{cskip} \attn{5}{0.17}{cskip} \attn{6}{0.204}{cskip} \attn{7}{1.19}{caccent}
   \node[text=cmute,font=\sm,align=center] at (3.04,-4.25) {cached tokens\\(height = attention)};
-  \fill[cgold,rounded corners=0.4mm] (0,-5.53) rectangle (4.30,-5.1);
-  \fill[cblue!30,rounded corners=0.4mm] (4.36,-5.53) rectangle (6.08,-5.1);
-  \node[font=\sm\bfseries] at (2.15,-5.315) {kept by the draft: 71\%};
+  \fill[caccent,rounded corners=0.4mm] (0,-5.53) rectangle (4.30,-5.1);
+  \fill[cskip,rounded corners=0.4mm] (4.36,-5.53) rectangle (6.08,-5.1);
+  \node[text=cink,font=\sm\bfseries] at (2.15,-5.315) {kept by the draft: 71\%};
   \node[font=\sm] at (5.22,-5.315) {skipped};
   \node[anchor=west,inner sep=0pt] at (6.9,-4.1) {$c_b=\dfrac{\text{attention on the top-}b\%\text{ tokens}}{\text{attention on all cached tokens}}$};
   \node[anchor=west,inner sep=0pt,align=left] at (6.9,-5.1) {Measured at each full-model verification.\\High coverage should mean good drafts.};
   % ---- predictor
   \head{-6.1}{Acceptance predictor: a small 2-layer MLP}
   \node[inp,fill=cpale]  (h) at (2.25,-6.9)  {hidden state, projected to 256};
-  \node[inp,fill=ccream] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
+  \node[inp,fill=ctint] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
   \node[inp,fill=cpale]  (a) at (2.25,-8.22) {recent acceptance rate};
   \node[box,fill=cdeep,text=white,minimum width=1.75cm,minimum height=0.5cm,rotate=90,font=\sm\bfseries] at (5.35,-7.56) {259 inputs};
   \node[blue,minimum width=2.35cm,minimum height=1.75cm] (l1) at (7.3,-7.56) {\textbf{Layer 1}\\32 units\\ReLU};
   \node[blue,minimum width=2.35cm,minimum height=1.75cm] (l2) at (10.1,-7.56) {\textbf{Layer 2}\\16 outputs\\sigmoid};
-  \node[gold,minimum width=2.45cm,minimum height=1.75cm] (o) at (12.97,-7.56) {$\boldsymbol{P}$\textbf{(accept)}\\$\hat\alpha_{b,1},\dots,\hat\alpha_{b,16}$\\{\sm one per position}};
+  \node[gold,minimum width=2.45cm,minimum height=1.75cm] (o) at (12.97,-7.56) {\textbf{\textit{P}(accept)}\\$\hat\alpha_{b,1},\dots,\hat\alpha_{b,16}$\\{\sm one per position}};
   \foreach \y in {-6.9,-7.56,-8.22} \draw[thin flow] (4.5,\y) -- (5.1,\y);
   \draw[thin flow] (5.6,-7.56) -- (l1); \draw[thin flow] (l1) -- (l2); \draw[thin flow] (l2) -- (o);
   \node[anchor=west,inner sep=0pt,text=cmute,font=\sm] at (0,-8.8) {Runs once per budget ($b=2,\,5,\,10\%$). One predictor per language model, which stays frozen.};
@@ -77,7 +75,7 @@
   \node[gold,minimum width=5.3cm,minimum height=1.7cm] (sco) at (11.53,-10.95) {\textbf{Score: expected tokens}\\[1pt]$\displaystyle\mathbb{E}[N(k,b)]=1+\sum_{j=1}^{k}\prod_{i=1}^{j}\hat\alpha_{b,i}$};
   \node[gold,minimum width=5.3cm,minimum height=2.35cm] (cho) at (11.53,-13.75) {\textbf{Choose: most tokens per ms}\\[2pt]$\displaystyle(k^*,b^*)=\operatorname*{arg\,max}_{k,\,b}\;\frac{\mathbb{E}[N(k,b)]}{T(k,b)}$\\[3pt]$k\in\{0,4,8\}$,\;\;$b\in\{2,5,10\%\}$\\{\sm $k=0$ turns speculation \textbf{off}}};
   \node[blue,minimum width=3.8cm,minimum height=2.35cm] (dra) at (6.2,-13.75)  {\textbf{Draft}\\$k$ tokens with sparse\\attention, reading only\\$b\%$ of the cache};
-  \node[blue,minimum width=3.6cm,minimum height=2.35cm] (ver) at (1.8,-13.75)  {\textbf{Full-model}\\\textbf{verification}\\one full-attention pass\\checks all $k$ tokens};
+  \node[blue,minimum width=3.6cm,minimum height=2.35cm] (ver) at (1.8,-13.75)  {\textbf{Full-model}\\\textbf{verification}\\one full read\\checks all $k$ tokens};
   \draw[flow] (in)--(pre); \draw[flow] (pre)--(sco); \draw[flow] (sco)--(cho);
   \draw[flow] (cho)--(dra); \draw[flow] (dra)--(ver); \draw[flow] (ver)--(in);
 \end{tikzpicture}
