@@ -7,30 +7,31 @@
 %   colors ....................... the \definecolor lines
 \documentclass[final]{beamer}
 \usepackage[size=custom,width=121.92,height=91.44,scale=1.2]{beamerposter}
-% fonts of the Gemini poster theme: Raleway titles, Lato text, LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
+% Source Sans Pro with LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
 \usepackage{amsmath}
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
-\setsansfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
-\newfontfamily\headfont{Raleway-Bold.otf}[Numbers=Lining]
+\setmainfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setsansfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\newfontfamily\headfont{SourceSansPro-Bold.otf}[Scale=1.05]
 \setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usepackage[most]{tcolorbox}
 \graphicspath{{visuals/}}
 \usefonttheme{professionalfonts}
 
-% ---------------------------------------------------------------- colors: dark blue, light blue and grays; red only for the MIT logo and slow results
-\definecolor{cblue}{HTML}{16468E}
-\definecolor{cdeep}{HTML}{16468E}
-\definecolor{cpale}{HTML}{E8F0F8}
+% ---------------------------------------------------------------- colors: navy, bright light blue, MIT red with pink, and grays
+\definecolor{cblue}{HTML}{1B3F7A}
+\definecolor{cdeep}{HTML}{1B3F7A}
+\definecolor{cpale}{HTML}{E7F1FB}
 \definecolor{cback}{HTML}{ECEEEF}
-\definecolor{caccent}{HTML}{64B5EC}
-\definecolor{ctint}{HTML}{E6F3FD}
+\definecolor{caccent}{HTML}{A31F34}
+\definecolor{ctint}{HTML}{FAEDEF}
 \definecolor{cred}{HTML}{A31F34}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
+\definecolor{cbright}{HTML}{62B4EC}
 \definecolor{cink}{HTML}{1B2530}
 
 \definecolor{mitred}{HTML}{A31F34}
@@ -47,14 +48,14 @@
 % ---------------------------------------------------------------- layout
 \newlength{\colheight}\setlength{\colheight}{79.4cm}
 \newlength{\colw}\setlength{\colw}{38.9cm}
-\newtcolorbox{card}[2][]{enhanced,colback=white,colframe=cdeep,boxrule=0pt,frame hidden,arc=5mm,boxsep=0pt,
+\newtcolorbox{card}[2][]{enhanced,colback=white,colframe=cdeep,boxrule=0pt,frame hidden,sharp corners,boxsep=0pt,
   left=1.4cm,right=1.4cm,top=0.7cm,bottom=0.7cm,before skip=0pt,after skip=0pt,
   title={#2},fonttitle=\Large\headfont,coltitle=white,toptitle=0.36cm,bottomtitle=0.4cm,lefttitle=1.4cm,
   colbacktitle=cdeep,overlay={\fill[caccent] (title.south west) rectangle ([yshift=-0.14cm]title.south east);},#1}
-\newtcolorbox{keybox}{enhanced,colback=ctint,colframe=ctint,boxrule=0pt,frame hidden,arc=0mm,boxsep=0pt,
-  left=1.1cm,right=0.8cm,top=0.45cm,bottom=0.45cm,before skip=0pt,after skip=0pt,borderline west={0.32cm}{0pt}{caccent}}
-\newtcolorbox{infobox}{enhanced,colback=cpale,colframe=cpale,boxrule=0pt,frame hidden,arc=0mm,boxsep=0pt,
-  left=1.1cm,right=0.8cm,top=0.45cm,bottom=0.45cm,before skip=0pt,after skip=0pt,borderline west={0.32cm}{0pt}{cblue}}
+\newtcolorbox{keybox}{enhanced,colback=ctint,colframe=caccent,boxrule=0.9mm,arc=4mm,boxsep=0pt,
+  left=0.9cm,right=0.9cm,top=0.45cm,bottom=0.45cm,before skip=0pt,after skip=0pt}
+\newtcolorbox{infobox}{enhanced,colback=cpale,colframe=cpale,boxrule=0pt,frame hidden,arc=4mm,boxsep=0pt,
+  left=0.9cm,right=0.9cm,top=0.45cm,bottom=0.45cm,before skip=0pt,after skip=0pt}
 \newcommand{\sub}[1]{{\headfont\color{cblue}#1\par}\vspace{0.35cm}}
 \newcommand{\fig}[1]{\par\noindent\includegraphics[width=\linewidth,trim=3 3 3 3,clip]{#1}\par}
 \newcommand{\gap}{\par\vspace{0.45cm}}
@@ -109,7 +110,7 @@ kept up to the first rejection, so the output distribution stays the same.\par\v
   \node[anchor=west,font=\bfseries,text=cdeep] at (0,6.6) {Plain decoding};
   \foreach \r/\n in {1/5,2/6,3/7,4/8}{
     \node[anchor=west] at (0,{5.49-(\r-1)*1.25}) {Step \r};
-    \foreach \c in {0,...,\n}{\cell{3.3+\c*1.1}{5-(\r-1)*1.25}{cblue}}
+    \foreach \c in {0,...,\n}{\cell{3.3+\c*1.1}{5-(\r-1)*1.25}{cbright}}
     \cell{3.3+(\n+1)*1.1}{5-(\r-1)*1.25}{caccent}
   }
   \node[anchor=west,align=left] at (0,-0.35) {every token = 1 \textbf{full} read};
@@ -119,21 +120,21 @@ kept up to the first rejection, so the output distribution stays the same.\par\v
     \foreach \r in {1,2,3}{
       \node[anchor=west] at (0,{5.49-(\r-1)*1.25}) {Draft \r};
       \foreach \c in {0,...,5}{\cell{3.6+\c*1.1}{5-(\r-1)*1.25}{clight}}
-      \cell{3.6+1.1}{5-(\r-1)*1.25}{cblue}
-      \cell{3.6+4.4}{5-(\r-1)*1.25}{cblue}
+      \cell{3.6+1.1}{5-(\r-1)*1.25}{cbright}
+      \cell{3.6+4.4}{5-(\r-1)*1.25}{cbright}
     }
     \cell{3.6+6.6}{5}{caccent}
-    \cell{3.6+6.6}{3.75}{cblue}\cell{3.6+7.7}{3.75}{caccent}
-    \cell{3.6+6.6}{2.5}{cblue}\cell{3.6+7.7}{2.5}{cblue}\cell{3.6+8.8}{2.5}{caccent}
+    \cell{3.6+6.6}{3.75}{cbright}\cell{3.6+7.7}{3.75}{caccent}
+    \cell{3.6+6.6}{2.5}{cbright}\cell{3.6+7.7}{2.5}{cbright}\cell{3.6+8.8}{2.5}{caccent}
     \node[anchor=west] at (0,1.74) {Verify};
-    \foreach \c in {0,...,5}{\cell{3.6+\c*1.1}{1.25}{cblue}}
+    \foreach \c in {0,...,5}{\cell{3.6+\c*1.1}{1.25}{cbright}}
     \foreach \c in {6,7}{\cell{3.6+\c*1.1}{1.25}{caccent}}\cell{3.6+8.8}{1.25}{cskip}
-    \foreach \c in {6,7}{\draw[cink,line width=1.1mm,line cap=round,line join=round] ({3.82+\c*1.1},1.74) -- ({4.0+\c*1.1},1.5) -- ({4.36+\c*1.1},2.0);}
+    \foreach \c in {6,7}{\draw[white,line width=1.1mm,line cap=round,line join=round] ({3.82+\c*1.1},1.74) -- ({4.0+\c*1.1},1.5) -- ({4.36+\c*1.1},2.0);}
     \draw[cink,line width=1.1mm,line cap=round] ({3.87+8.8},1.5) -- ++(0.44,0.48) ({3.87+8.8},1.98) -- ++(0.44,-0.48);
     \node[anchor=west,align=left] at (0,-0.35) {1 \textbf{full} read = several tokens};
   \end{scope}
   % ---- legend
-  \cell{3.2}{-2.5}{cblue}\node[anchor=west] at (4.4,-2.0) {cache read};
+  \cell{3.2}{-2.5}{cbright}\node[anchor=west] at (4.4,-2.0) {cache read};
   \cell{12.4}{-2.5}{clight}\node[anchor=west] at (13.6,-2.0) {cache skipped};
   \cell{22.8}{-2.5}{caccent}\node[anchor=west] at (24.0,-2.0) {new token};
 \end{tikzpicture}

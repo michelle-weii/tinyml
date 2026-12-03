@@ -1,24 +1,25 @@
 % Experiments & baselines panel. Compiles with XeLaTeX or Tectonic; PNG: ../make_pngs.sh
 \documentclass[border=3pt]{standalone}
-% fonts of the Gemini poster theme: Raleway titles, Lato text, LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
+% Source Sans Pro with LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
 \usepackage{amsmath}
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
-\setsansfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
-\newfontfamily\headfont{Raleway-Bold.otf}[Numbers=Lining]
+\setmainfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setsansfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\newfontfamily\headfont{SourceSansPro-Bold.otf}[Scale=1.05]
 \setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\definecolor{cblue}{HTML}{16468E}
-\definecolor{cdeep}{HTML}{16468E}
-\definecolor{cpale}{HTML}{E8F0F8}
-\definecolor{caccent}{HTML}{64B5EC}
-\definecolor{ctint}{HTML}{E6F3FD}
+\definecolor{cblue}{HTML}{1B3F7A}
+\definecolor{cdeep}{HTML}{1B3F7A}
+\definecolor{cpale}{HTML}{E7F1FB}
+\definecolor{caccent}{HTML}{A31F34}
+\definecolor{ctint}{HTML}{FAEDEF}
 \definecolor{cred}{HTML}{A31F34}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
+\definecolor{cbright}{HTML}{62B4EC}
 \definecolor{cink}{HTML}{1B2530}
 \definecolor{cmute}{HTML}{56636F}
 % column centers: draft length, cache budget, coverage, off switch
@@ -46,7 +47,7 @@
   \node[anchor=west,inner sep=0pt,text=cblue,font=\headfont] at (0,-0.1) {Learned policies (ours)};
   \draw[cblue,line width=0.4mm] (0,-0.42) -- (14.2,-0.42);
   \fill[cpale] (0,-1.03) rectangle (14.2,-0.45);
-  \fill[cblue] (0,-1.03) rectangle (0.12,-0.45);
+  \fill[cbright] (0,-1.03) rectangle (0.12,-0.45);
   \policy{-0.74}{\textbf{CoverSpec}}{the full method}
   \adapts{\colk}{-0.74} \adapts{\colb}{-0.74} \tick{\colc}{-0.74} \tick{\colo}{-0.74}
   \policy{-1.32}{No coverage}{same, without coverage}
@@ -78,8 +79,8 @@
   \node[anchor=west,inner sep=0pt,text=cmute,font=\sm] at (0,-8.72) {Test prompts};
   \begin{scope}[every node/.style={font=\fontsize{9}{11}\selectfont\bfseries}]
     \fill[cblue] (0,-9.55) rectangle (4.70,-8.95);      \node[text=white] at (2.35,-9.25) {160 math};
-    \fill[caccent] (4.76,-9.55) rectangle (7.70,-8.95);   \node[text=cink]  at (6.23,-9.25) {100 code};
-    \fill[cdeep] (7.76,-9.55) rectangle (10.70,-8.95);  \node[text=white] at (9.23,-9.25) {100 chat};
+    \fill[caccent] (4.76,-9.55) rectangle (7.70,-8.95);   \node[text=white]  at (6.23,-9.25) {100 code};
+    \fill[cbright] (7.76,-9.55) rectangle (10.70,-8.95);  \node[text=cink] at (9.23,-9.25) {100 chat};
     \fill[cgray]  (10.76,-9.55) rectangle (11.64,-8.95); \node[anchor=west,inner sep=0pt] at (11.8,-9.25) {30 AIME 2026};
   \end{scope}
 \end{tikzpicture}

@@ -1,24 +1,25 @@
 % Predictor & Adaptive Policy panel: data, coverage, loop. Compiles with XeLaTeX or Tectonic; PNG: ../make_pngs.sh
 \documentclass[border=3pt]{standalone}
-% fonts of the Gemini poster theme: Raleway titles, Lato text, LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
+% Source Sans Pro with LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
 \usepackage{amsmath}
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
-\setsansfont{Lato-Regular.ttf}[BoldFont=Lato-Bold.ttf,ItalicFont=Lato-Italic.ttf,BoldItalicFont=Lato-BoldItalic.ttf]
-\newfontfamily\headfont{Raleway-Bold.otf}[Numbers=Lining]
+\setmainfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setsansfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\newfontfamily\headfont{SourceSansPro-Bold.otf}[Scale=1.05]
 \setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\definecolor{cblue}{HTML}{16468E}
-\definecolor{cdeep}{HTML}{16468E}
-\definecolor{cpale}{HTML}{E8F0F8}
-\definecolor{caccent}{HTML}{64B5EC}
-\definecolor{ctint}{HTML}{E6F3FD}
+\definecolor{cblue}{HTML}{1B3F7A}
+\definecolor{cdeep}{HTML}{1B3F7A}
+\definecolor{cpale}{HTML}{E7F1FB}
+\definecolor{caccent}{HTML}{A31F34}
+\definecolor{ctint}{HTML}{FAEDEF}
 \definecolor{cred}{HTML}{A31F34}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
+\definecolor{cbright}{HTML}{62B4EC}
 \definecolor{cink}{HTML}{1B2530}
 \definecolor{cmute}{HTML}{56636F}
 \newcommand{\sm}{\fontsize{8}{9.6}\selectfont}
@@ -43,14 +44,14 @@
   \node[anchor=west,inner sep=0pt,align=left] at (4.85,-0.975) {\textbf{Was each draft token accepted?}\\[-1pt]{\sm\color{cmute}3.8M cycles: 350 prompts, 9 settings each}};
   \node[anchor=west,inner sep=0pt,align=left] at (4.85,-2.025) {\textbf{How long did each cycle take?}\\[-1pt]{\sm\color{cmute}timed separately on each GPU type}};
   \node[tag,fill=cblue,text=white] at (12.2,-0.975) {trains the predictor};
-  \node[tag,fill=caccent,text=cink] at (12.2,-2.025) {fits the latency model $T$};
+  \node[tag,fill=caccent,text=white] at (12.2,-2.025) {fits the latency model $T$};
   \draw[flow] (3.8,-0.975) -- (4.6,-0.975); \draw[flow] (3.8,-2.025) -- (4.6,-2.025);
   % ---- coverage (bar heights are attention shares x 3.4: 0.36 + 0.35 = 71% kept)
   \head{-3.05}{Coverage: how much attention the draft keeps}
-  \attn{0}{1.224}{caccent} \attn{1}{0.17}{cskip} \attn{2}{0.136}{cskip} \attn{3}{0.204}{cskip}
-  \attn{4}{0.102}{cskip} \attn{5}{0.17}{cskip} \attn{6}{0.204}{cskip} \attn{7}{1.19}{caccent}
+  \attn{0}{1.224}{cbright} \attn{1}{0.17}{cskip} \attn{2}{0.136}{cskip} \attn{3}{0.204}{cskip}
+  \attn{4}{0.102}{cskip} \attn{5}{0.17}{cskip} \attn{6}{0.204}{cskip} \attn{7}{1.19}{cbright}
   \node[text=cmute,font=\sm,align=center] at (3.04,-4.25) {cached tokens\\(height = attention)};
-  \fill[caccent,rounded corners=0.4mm] (0,-5.53) rectangle (4.30,-5.1);
+  \fill[cbright,rounded corners=0.4mm] (0,-5.53) rectangle (4.30,-5.1);
   \fill[cskip,rounded corners=0.4mm] (4.36,-5.53) rectangle (6.08,-5.1);
   \node[text=cink,font=\sm\bfseries] at (2.15,-5.315) {kept by the draft: 71\%};
   \node[font=\sm] at (5.22,-5.315) {skipped};
@@ -59,7 +60,7 @@
   % ---- predictor
   \head{-6.1}{Acceptance predictor: a small 2-layer MLP}
   \node[inp,fill=cpale]  (h) at (2.25,-6.9)  {hidden state, projected to 256};
-  \node[inp,fill=ctint] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
+  \node[inp,fill=cbright!30] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
   \node[inp,fill=cpale]  (a) at (2.25,-8.22) {recent acceptance rate};
   \node[box,fill=cdeep,text=white,minimum width=1.75cm,minimum height=0.5cm,rotate=90,font=\sm\bfseries] at (5.35,-7.56) {259 inputs};
   \node[blue,minimum width=2.35cm,minimum height=1.75cm] (l1) at (7.3,-7.56) {\textbf{Layer 1}\\32 units\\ReLU};
