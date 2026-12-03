@@ -11,13 +11,15 @@
 \usepackage{amsmath}
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{SourceSansPro-Light.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
-\setsansfont{SourceSansPro-Light.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
-\newfontfamily\headfont{SourceSansPro-Bold.otf}[Scale=1.05]
+% the font files are in fonts/, so nothing depends on which fonts the LaTeX installation has
+\IfFileExists{fonts/SourceSansPro-Light.otf}{\newcommand{\fontdir}{fonts/}}{\newcommand{\fontdir}{../fonts/}}
+\setmainfont{SourceSansPro-Light.otf}[Path=\fontdir,Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setsansfont{SourceSansPro-Light.otf}[Path=\fontdir,Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\newfontfamily\headfont{SourceSansPro-Bold.otf}[Path=\fontdir,Scale=1.05]
 \setmathfont{latinmodern-math.otf}
 % letters, digits and punctuation inside math use the same light font as the text; only symbols and Greek stay Latin Modern
-\setmathfont{SourceSansPro-Light.otf}[Scale=1.05,range={\mathup/{num,latin,Latin},"0025,"002B,"003D,"0028,"0029,"005B,"005D,"002C,"002E}]
-\setmathfont{SourceSansPro-LightIt.otf}[Scale=1.05,range=\mathit/{latin,Latin}]
+\setmathfont{SourceSansPro-Light.otf}[Path=\fontdir,Scale=1.05,range={\mathup/{num,latin,Latin},"0025,"002B,"003D,"0028,"0029,"005B,"005D,"002C,"002E}]
+\setmathfont{SourceSansPro-LightIt.otf}[Path=\fontdir,Scale=1.05,range=\mathit/{latin,Latin}]
 \setmathfont{latinmodern-math.otf}[range="2211]
 \usepackage{tikz}
 \usepackage[most]{tcolorbox}
