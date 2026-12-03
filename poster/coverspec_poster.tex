@@ -1,0 +1,232 @@
+% CoverSpec poster, 48 x 36 in, landscape. Figures are the PDFs in visuals/ (LaTeX sources next to them).
+%   build:    bash poster/make_pngs.sh && bash poster/make_poster.sh
+%   Overleaf: upload this file and the visuals/ folder, compile with pdfLaTeX or XeLaTeX
+% Quick adjustments
+%   all text bigger / smaller .... scale=1.2 in the beamerposter line
+%   column height ................ \colheight
+%   colors ....................... the \definecolor lines
+\documentclass[final]{beamer}
+\usepackage{iftex}
+\usepackage[size=custom,width=121.92,height=91.44,scale=1.2]{beamerposter}
+\usepackage{amsmath,amssymb}
+% Arial if arial.ttf and arialbd.ttf are in visuals/, otherwise Helvetica, its near twin
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage[utf8]{inputenc}
+  \usepackage{helvet}
+\else
+  \usepackage[no-math]{fontspec}
+  \IfFileExists{visuals/arial.ttf}%
+    {\setsansfont{arial.ttf}[Path=visuals/,BoldFont=arialbd.ttf]}%
+    {\setsansfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf,ItalicFont=texgyreheros-italic.otf]}
+\fi
+\usepackage{tikz}
+\usepackage[most]{tcolorbox}
+\graphicspath{{visuals/}}
+\usefonttheme[onlymath]{serif}
+
+% ---------------------------------------------------------------- colors: blue, yellow, and maroon as the accent
+\definecolor{cblue}{HTML}{3F66B8}
+\definecolor{cdeep}{HTML}{24408A}
+\definecolor{cpale}{HTML}{E8EEFA}
+\definecolor{cback}{HTML}{DCE6F7}
+\definecolor{cgold}{HTML}{EFAF3C}
+\definecolor{ccream}{HTML}{FFF5DD}
+\definecolor{cred}{HTML}{A32A3A}
+\definecolor{cink}{HTML}{1D2640}
+
+\setbeamercolor{background canvas}{bg=cback}
+\setbeamercolor{normal text}{fg=cink}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{}
+\setbeamersize{text margin left=1.4cm,text margin right=1.4cm}
+\setbeamertemplate{itemize item}{\raisebox{0.18em}{\color{cgold}\rule{0.45em}{0.45em}}}
+\setlength{\leftmargini}{1.15em}
+
+% ---------------------------------------------------------------- layout
+\newlength{\colheight}\setlength{\colheight}{79.4cm}
+\newlength{\colw}\setlength{\colw}{38.9cm}
+\newtcolorbox{card}[1][]{enhanced,colback=white,colframe=white,boxrule=0pt,frame hidden,arc=7mm,boxsep=0pt,
+  left=1.4cm,right=1.4cm,top=0.9cm,bottom=0.9cm,before skip=0pt,after skip=0pt,#1}
+\newtcolorbox{keybox}{enhanced,colback=ccream,colframe=ccream,boxrule=0pt,frame hidden,arc=0mm,boxsep=0pt,
+  left=1.1cm,right=0.8cm,top=0.45cm,bottom=0.45cm,before skip=0pt,after skip=0pt,borderline west={0.32cm}{0pt}{cgold}}
+\newtcolorbox{infobox}{enhanced,colback=cpale,colframe=cpale,boxrule=0pt,frame hidden,arc=0mm,boxsep=0pt,
+  left=1.1cm,right=0.8cm,top=0.45cm,bottom=0.45cm,before skip=0pt,after skip=0pt,borderline west={0.32cm}{0pt}{cblue}}
+\newcommand{\sect}[1]{{\Large\bfseries\color{cdeep}#1\par}\vspace{0.4cm}{\color{cgold}\hrule height 0.16cm width 5.5cm}\vspace{0.6cm}}
+\newcommand{\sub}[1]{{\bfseries\color{cblue}#1\par}\vspace{0.35cm}}
+\newcommand{\fig}[1]{\par\noindent\includegraphics[width=\linewidth,trim=3 3 3 3,clip]{#1}\par}
+\newcommand{\gap}{\par\vspace{0.45cm}}
+\newcommand{\cell}[3]{\fill[#3,rounded corners=0.8mm] ({#1},{#2}) rectangle ++(0.98,0.98);}
+
+\newcommand{\capt}[2]{\par\vspace{0.4cm}{\footnotesize\textbf{\color{cdeep}#1:} #2\par}}
+
+% ---------------------------------------------------------------- header
+\setbeamertemplate{headline}{%
+  \leavevmode
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \useasboundingbox (0,0) rectangle (121.92,9.6);
+    \fill[cdeep] (0,0.4) rectangle (121.92,9.6);
+    \fill[cgold] (0,0) rectangle (121.92,0.4);
+    \node[white,align=center,font=\fontsize{74}{84}\selectfont\bfseries] at (60.96,6.35)
+      {CoverSpec: Coverage-Guided Adaptive Drafting\\for Sparse Self-Speculative Decoding};
+    \node[white,font=\Large] at (60.96,1.9)
+      {Anne Christiono \quad Sophia Guan \quad Michelle Wei \quad Rachel Wu \quad Maureen Zhang};
+    \begin{scope}[shift={(3.2,2.7)},x=0.046cm,y=0.046cm]% MIT mark
+      \fill[white] (0,0) rectangle (21,104);
+      \fill[white] (36,33) rectangle (57,104);
+      \fill[white] (72,0) rectangle (93,104);
+      \fill[white] (108,83) rectangle (129,104);
+      \fill[cgold] (108,0) rectangle (129,70);
+      \fill[white] (144,0) rectangle (165,70);
+      \fill[white] (144,83) rectangle (201,104);
+    \end{scope}
+    \node[cgold,font=\fontsize{74}{84}\selectfont\bfseries] at (111.5,6.9) {1.16x};
+    \node[white,align=center,font=\footnotesize] at (111.5,3.3) {average speedup\\over plain decoding\\(Qwen3-1.7B, A6000)};
+  \end{tikzpicture}}
+
+\begin{document}
+\begin{frame}[t]
+\vspace*{0.1cm}
+%
+% ================================================================= COLUMN 1
+\begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
+\begin{card}
+\sect{Motivation and Related Work}
+\begin{keybox}
+{\bfseries\color{cdeep}\raggedright Can we accelerate long-context decoding by jointly adapting draft length and KV cache budget?\par}
+\end{keybox}
+\gap
+{\small\raggedright
+\textbf{\color{cblue}The bottleneck.} To write each token, a language model rereads its whole \textbf{KV cache} (what it stored about
+earlier tokens). In long outputs, these reads make memory bandwidth the bottleneck.\par\vspace{0.3cm}
+\textbf{\color{cblue}Speculative decoding} drafts $k$ tokens cheaply, then checks them all in \textbf{one} pass of the full model. Drafts are
+kept up to the first rejection, so the output distribution stays the same.\par\vspace{0.3cm}
+\textbf{\color{cblue}Sparse attention} makes drafting cheap: the same model drafts while reading only the $b\%$ of cached tokens that get the most attention.\par}
+\gap
+\begin{center}\footnotesize
+\begin{tikzpicture}[x=1.1cm,y=0.86cm,font=\small]
+  % ---- vanilla
+  \node[anchor=west,font=\bfseries,text=cdeep] at (0,6.6) {Plain decoding};
+  \foreach \r/\n in {1/5,2/6,3/7,4/8}{
+    \node[anchor=west] at (0,{5.49-(\r-1)*1.25}) {Step \r};
+    \foreach \c in {0,...,\n}{\cell{3.3+\c*1.1}{5-(\r-1)*1.25}{cblue}}
+    \cell{3.3+(\n+1)*1.1}{5-(\r-1)*1.25}{cgold}
+  }
+  \node[anchor=west,align=left] at (0,-0.35) {every token = 1 \textbf{full} read};
+  % ---- sparse self-speculation
+  \begin{scope}[shift={(17.6,0)}]
+    \node[anchor=west,font=\bfseries,text=cdeep] at (0,6.6) {Sparse self-speculation};
+    \foreach \r in {1,2,3}{
+      \node[anchor=west] at (0,{5.49-(\r-1)*1.25}) {Draft \r};
+      \foreach \c in {0,...,5}{\cell{3.6+\c*1.1}{5-(\r-1)*1.25}{cpale}}
+      \cell{3.6+1.1}{5-(\r-1)*1.25}{cblue}
+      \cell{3.6+4.4}{5-(\r-1)*1.25}{cblue}
+    }
+    \cell{3.6+6.6}{5}{cgold}
+    \cell{3.6+6.6}{3.75}{cblue}\cell{3.6+7.7}{3.75}{cgold}
+    \cell{3.6+6.6}{2.5}{cblue}\cell{3.6+7.7}{2.5}{cblue}\cell{3.6+8.8}{2.5}{cgold}
+    \node[anchor=west] at (0,1.74) {Verify};
+    \foreach \c in {0,...,5}{\cell{3.6+\c*1.1}{1.25}{cblue}}
+    \foreach \c/\m in {6/$\checkmark$,7/$\checkmark$,8/$\times$}{
+      \cell{3.6+\c*1.1}{1.25}{cgold}
+      \node[text=cink,font=\footnotesize] at ({4.09+\c*1.1},1.74) {\m};}
+    \node[anchor=west,align=left] at (0,-0.35) {1 \textbf{full} read = several tokens};
+  \end{scope}
+  % ---- legend
+  \cell{3.2}{-2.5}{cblue}\node[anchor=west] at (4.4,-2.0) {cache read};
+  \cell{12.4}{-2.5}{cpale}\node[anchor=west] at (13.6,-2.0) {cache skipped};
+  \cell{22.8}{-2.5}{cgold}\node[anchor=west] at (24.0,-2.0) {new token};
+\end{tikzpicture}
+\end{center}
+\vspace{0.3cm}
+\begin{infobox}\small\raggedright
+\textbf{\color{cblue}Draft length $k$:} longer drafts give more tokens per full read, but everything after a rejection is wasted.\par\vspace{0.2cm}
+\textbf{\color{cblue}Cache budget $b$:} reading more of the cache makes drafts more accurate, but slower.
+\end{infobox}
+\gap
+{\small
+\begin{itemize}
+  \item \textbf{SparseSpec [1]} drafts with sparse attention and verifies with full attention. PillarAttn updates which cached tokens
+        the draft reads, but $k$ and $b$ stay fixed.
+  \item \textbf{Nightjar [2]} adapts $k$ to the real-time request load and can disable speculation when it would slow decoding.
+  \item \textbf{Twilight [3]} uses top-$p$ pruning on attention scores to adjust the number of cached tokens.
+\end{itemize}
+\vspace{0.3cm}\raggedright
+We propose \textbf{CoverSpec}, a runtime policy that uses \textbf{attention coverage} to predict draft acceptance and jointly
+optimizes \textbf{draft length} and \textbf{KV cache budget} for maximum expected throughput.\par}
+\end{card}
+\vfill
+\begin{card}
+\sect{Predictor and Adaptive Policy}
+\fig{predictor}
+\end{card}
+\end{minipage}%
+\hfill
+% ================================================================= COLUMN 2
+\begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
+\begin{card}
+\sect{Experiments and Baselines}
+\fig{experiments}
+\end{card}
+\vfill
+\begin{card}
+\sect{Results}
+{\small\raggedright Speculation pays off most once requests are long. CoverSpec learns to keep it off until then.\par}
+\gap
+\fig{results_both}
+\capt{Table 1}{Speedup over plain decoding (1.00) with Qwen3-1.7B, 16 requests at a time and answers up to 16K tokens. Each number is the
+average of \textbf{3 seeds}. {\color{cred}\textbf{Red}}: more than 10\% slower than plain decoding. $^*$Geometric mean of math, code and chat.}
+\vspace{0.8cm}
+\fig{context_both}
+\capt{Figure 1}{Speedup (lines) and \% of steps where CoverSpec speculates (bars) as the batch holds more context, over 3 seeds. Speculating slows decoding
+while requests are short and pays off once they are long. Chat never gets long enough to gain much. CoverSpec switches on at
+almost the same point as the hand-tuned rule on the A6000, and at 64K on the A100.}
+\end{card}
+\end{minipage}%
+\hfill
+% ================================================================= COLUMN 3
+\begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
+\begin{card}
+\sect{Results (continued)}
+\sub{One live run: CoverSpec waits, then drafts}
+\fig{live_run}
+\capt{Figure 2}{One batch of 16 math requests decoded by CoverSpec on the A6000: draft length chosen at each step (0 = off), tokens produced per
+request, and coverage at the chosen budget. Speculation stays off until the batch holds about 30K tokens, then CoverSpec drafts 4 tokens, then 8.}
+\vspace{0.75cm}
+\sub{Batch size: going from 16 to 32 helps every method}
+\fig{batch_sizes}
+\capt{Figure 3}{Batch size on the A100, average of math and code over 3 seeds. Batch 64 and 128 needed shorter
+outputs to fit in memory, so only 16 and 32 compare directly.}
+\vspace{0.75cm}
+\sub{Why changing the cache budget adds little}
+\fig{kv_share}
+\capt{Figure 4}{Share of a draft step spent reading the KV cache, from our fitted timing models. At $b=10\%$ it is only 13--22\% in our 1.7B runs,
+so changing the budget, or using coverage to choose it, has little time to save.}
+\end{card}
+\vfill
+\begin{card}
+\sect{Conclusion and Future Work}
+{\setlength{\leftmargini}{1.1em}
+\begin{itemize}
+  \item \textbf{Long math and code outputs benefit most:} 1.4--1.6x on the A6000 once the batch holds over 128K tokens.
+  \item \textbf{Short chat outputs benefit from skipping speculation:} 1.01x with CoverSpec, 0.83x with a fixed ($k$, $b$) on the A6000.
+  \item \textbf{When to speculate matters more than fine-tuning $k$ and $b$.} A simple context rule does as well as CoverSpec, and
+        coverage and adaptive $b$ add little.
+  \item \textbf{Limitations:} less to gain on a faster GPU (A100: 1.00x on average) or a larger model (Qwen3-8B on A100: 0.93x).
+  \item \textbf{Future work:} longer contexts, where cache reads cost more, and a cheaper way to switch speculation off.
+\end{itemize}}
+\end{card}
+\vfill
+\begin{card}[top=0.7cm,bottom=0.7cm]
+{\scriptsize\raggedright
+\textbf{\color{cdeep}References}\par\vspace{0.1cm}
+[1] Yilong Zhao, Jiaming Tang, Kan Zhu, Zihao Ye, Chi-Chih Chang, Chaofan Lin, Jongseok Park, Guangxuan Xiao, Mohamed S. Abdelfattah, Mingyu Gao,
+Baris Kasikci, Song Han, and Ion Stoica. Accelerating large-scale reasoning model inference with sparse self-speculative decoding, 2025. arxiv.org/abs/2512.01278\par
+[2] Rui Li, Zhaoning Zhang, Libo Zhang, Huaimin Wang, Xiang Fu, and Zhiquan Lai. Nightjar: Dynamic adaptive speculative decoding for large language
+models serving, 2026. arxiv.org/abs/2512.22420\par
+[3] Chaofan Lin, Jiaming Tang, Shuo Yang, Hanshuo Wang, Tian Tang, Boyu Tian, Ion Stoica, Song Han, and Mingyu Gao. Twilight: Adaptive attention
+sparsity with hierarchical top-$p$ pruning, 2025. arxiv.org/abs/2502.02770\par}
+\end{card}
+\end{minipage}
+\end{frame}
+\end{document}

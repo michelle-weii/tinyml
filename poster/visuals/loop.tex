@@ -1,0 +1,42 @@
+% CoverSpec loop diagram. Compiles with pdfLaTeX, XeLaTeX or Tectonic; PNG: ../make_pngs.sh
+\documentclass[border=3pt]{standalone}
+\usepackage{iftex}
+\usepackage{amsmath,amssymb}
+% Arial: the real font if arial.ttf and arialbd.ttf are next to this file (XeLaTeX / Tectonic), otherwise Helvetica, its near twin
+\ifPDFTeX
+  \usepackage[T1]{fontenc}
+  \usepackage{helvet}
+  \renewcommand{\familydefault}{\sfdefault}
+\else
+  \usepackage[no-math]{fontspec}
+  \IfFileExists{arial.ttf}%
+    {\setmainfont{arial.ttf}[BoldFont=arialbd.ttf]}%
+    {\setmainfont{texgyreheros-regular.otf}[BoldFont=texgyreheros-bold.otf]}
+\fi
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+\definecolor{cblue}{HTML}{3F66B8}
+\definecolor{cdeep}{HTML}{24408A}
+\definecolor{cpale}{HTML}{E8EEFA}
+\definecolor{cgold}{HTML}{EFAF3C}
+\definecolor{ccream}{HTML}{FFF5DD}
+\definecolor{cred}{HTML}{A32A3A}
+\definecolor{cink}{HTML}{1D2640}
+\definecolor{cmute}{HTML}{5B6685}
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,text=cink,
+  stepbox/.style={rectangle,rounded corners=1.5mm,minimum width=3.8cm,minimum height=2.1cm,align=center,inner sep=1mm},
+  stepblue/.style={stepbox,fill=cpale},
+  stepgold/.style={stepbox,fill=ccream,draw=cgold,line width=0.35mm},
+  flow/.style={-{Stealth[length=3mm,width=3mm]},cdeep,line width=0.6mm}]
+  \node[anchor=west,inner sep=0pt,text=cblue,font=\large\bfseries] at (-1.9,1.75) {Loop: predict, score, choose};
+  \node[stepblue] (in)  at (0,0)        {\textbf{Request state}\\hidden state,\\coverage $c_b$,\\recent acceptance};
+  \node[stepblue] (mlp) at (4.9,0)      {\textbf{Small MLP}\\2 layers, 32 units,\\one call scores\\$b=2,\,5,\,10\%$};
+  \node[stepblue] (acc) at (9.8,0)      {\textbf{$\boldsymbol{P}$(accept)}\\$\hat\alpha_{b,1},\,\hat\alpha_{b,2},\,\dots$\\one per draft\\position};
+  \node[stepgold] (sco) at (9.8,-3)     {\textbf{Score}\\expected tokens\\$\div$ step time\\on this GPU};
+  \node[stepgold] (cho) at (4.9,-3)     {\textbf{Choose the best}\\$k$ for the batch,\\$b$ per request,\\or speculation \textbf{off}};
+  \node[stepblue] (run) at (0,-3)       {\textbf{Draft and verify}\\$k$ sparse steps,\\then one full read};
+  \draw[flow] (in)--(mlp); \draw[flow] (mlp)--(acc); \draw[flow] (acc)--(sco);
+  \draw[flow] (sco)--(cho); \draw[flow] (cho)--(run); \draw[flow] (run)--(in);
+\end{tikzpicture}
+\end{document}
