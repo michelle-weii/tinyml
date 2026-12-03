@@ -187,7 +187,8 @@ function start() {
 
   // ---------------------------------------------------------------- canvases
   function setup(cv) {
-    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute("height");
+    if (!cv.dataset.h) cv.dataset.h = cv.getAttribute("height");          // CSS height, read once (cv.height changes below)
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.dataset.h;
     cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + "px";
     const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g, w, h };
   }
