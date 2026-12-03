@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoverSpec replay</title>
+<style>
+  :root {
+    --ink: #1b2530; --muted: #5e6670; --faint: #8a9099; --line: #e3e6ea; --panel: #ffffff; --bg: #f4f5f7;
+    --cs: #2f5bb7; --van: #c98a1b; --k0: #e1e4e8; --k4: #8fa8dc; --k8: #2f5bb7; --rej: #9aa1aa;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 18px 28px 10px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 650; }
+  .sub { color: var(--muted); margin-top: 2px; }
+  .banner { margin: 10px 28px 0; padding: 8px 12px; border-radius: 6px; background: #fff4dc; border: 1px solid #f0d49a; color: #6b4a07; display: none; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 28px; position: sticky; top: 0; background: var(--bg); z-index: 5; border-bottom: 1px solid var(--line); }
+  button, select { font: inherit; border: 1px solid #cfd4da; background: #fff; border-radius: 6px; padding: 5px 11px; cursor: pointer; color: var(--ink); }
+  button:hover, select:hover { border-color: #9aa3ad; }
+  button.primary { background: var(--cs); color: #fff; border-color: var(--cs); min-width: 84px; }
+  #scrub { flex: 1; min-width: 200px; accent-color: var(--cs); }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 150px; text-align: right; }
+  main { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 18px; padding: 16px 28px 28px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px 16px; }
+  .card h2 { margin: 0 0 2px; font-size: 15px; font-weight: 650; }
+  .card .note { color: var(--muted); font-size: 12.5px; margin-bottom: 8px; }
+  .stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+  canvas { display: block; width: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+  .stat { border-top: 1px solid var(--line); padding-top: 6px; }
+  .stat .v { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .l { color: var(--muted); font-size: 12px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+  .stepsum { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; margin: 4px 0 10px; }
+  .stepsum b { font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 4px; border-bottom: 1px solid var(--line); }
+  td { padding: 3px 4px; border-bottom: 1px solid #f0f1f3; white-space: nowrap; }
+  tr.done td { color: #b5bac0; }
+  .cells { display: flex; gap: 3px; align-items: center; }
+  .c { width: 13px; height: 13px; border-radius: 3px; }
+  .c.ok { background: var(--cs); }
+  .c.no { background: #fff; border: 1.5px solid var(--rej); position: relative; }
+  .c.no::after { content: "×"; position: absolute; inset: -4px 0 0 0; text-align: center; color: var(--rej); font-size: 13px; font-weight: 700; }
+  .c.skip { border: 1.5px dashed #cdd1d6; }
+  .c.new { background: var(--van); margin-left: 4px; }
+  .howto { color: var(--muted); font-size: 12.5px; }
+  .howto p { margin: 6px 0; }
+  .tip { position: fixed; pointer-events: none; background: #1b2530; color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 6px; display: none; z-index: 20; white-space: nowrap; }
+  .missing { margin: 40px 28px; padding: 20px; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+  code { background: #eef0f3; padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>CoverSpec: replay of one live batch</h1>
+  <div class="sub" id="sub"></div>
+</header>
+<div class="banner" id="banner">Test data: these logs were generated to build this page, with random acceptance. They are not results. Regenerate <code>demo/data.js</code> from real runs (see <code>analysis/demo_data.py</code>).</div>
+<div class="controls" id="controls">
+  <button class="primary" id="play">Play</button>
+  <button id="back" title="previous step (←)">◀ step</button>
+  <button id="fwd" title="next step (→)">step ▶</button>
+  <button id="nextswitch" title="jump to the next change of draft length">next switch of k</button>
+  <select id="speed" title="playback speed">
+    <option value="5">5 steps/s</option>
+    <option value="30">30 steps/s</option>
+    <option value="150" selected>150 steps/s</option>
+    <option value="800">800 steps/s</option>
+  </select>
+  <input type="range" id="scrub" min="0" max="0" value="0">
+  <span class="count" id="count"></span>
+</div>
+<main id="main">
+  <div class="stack">
+    <section class="card">
+      <h2>Speed race: tokens generated over GPU time</h2>
+      <div class="note">Both runs decode the same 16 prompts on the same GPU. Times are each step's measured GPU time.</div>
+      <canvas id="race" height="260"></canvas>
+      <div class="stats">
+        <div class="stat"><div class="v" id="sSpeed">–</div><div class="l">speedup so far: plain decoding's time for the same number of tokens ÷ CoverSpec's time</div></div>
+        <div class="stat"><div class="v" id="sTok">–</div><div class="l">tokens generated by CoverSpec</div></div>
+        <div class="stat"><div class="v" id="sOff">–</div><div class="l">of steps so far with speculation off</div></div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>What CoverSpec chose at every step</h2>
+      <div class="note">Top: draft length k for the whole batch. Bottom: total context held by the batch. Click or drag to jump.</div>
+      <canvas id="timeline" height="150"></canvas>
+      <div class="legend">
+        <span><span class="sw" style="background:var(--k0)"></span>speculation off (k = 0)</span>
+        <span><span class="sw" style="background:var(--k4)"></span>draft 4 tokens</span>
+        <span><span class="sw" style="background:var(--k8)"></span>draft 8 tokens</span>
+      </div>
+    </section>
+    <section class="card howto">
+      <h2 style="color:var(--ink)">How to read this</h2>
+      <p>Each step, CoverSpec predicts how many drafted tokens each request would get accepted, and how long the step would take, for every choice of draft length k and cache budget b. It picks the choice with the most expected tokens per millisecond. With k = 0 it skips speculation for that step.</p>
+      <p>While the requests are short, a plain step is cheap, so speculating costs more than it saves, and CoverSpec keeps it off. As the batch's context grows, each plain step has to read more of the KV cache, so drafting with only b% of it starts to pay off.</p>
+    </section>
+  </div>
+  <div class="stack">
+    <section class="card">
+      <h2>This step, request by request</h2>
+      <div class="stepsum" id="stepsum"></div>
+      <div class="legend" style="margin:0 0 8px">
+        <span><span class="sw" style="background:var(--cs)"></span>draft accepted</span>
+        <span><span class="sw" style="background:#fff;border:1.5px solid var(--rej)"></span>first rejected draft</span>
+        <span><span class="sw" style="border:1.5px dashed #cdd1d6"></span>not checked</span>
+        <span><span class="sw" style="background:var(--van)"></span>token from the full model</span>
+      </div>
+      <table>
+        <thead><tr><th>request</th><th>context</th><th>budget b</th><th>coverage</th><th>tokens this step</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+<div class="tip" id="tip"></div>
+<script src="data.js"></script>
+<script>
+(function () {
+  const D = window.DEMO;
+  if (!D) {
+    document.getElementById("main").innerHTML = '<div class="missing">No data yet. Create <code>demo/data.js</code> with<br><br><code>python analysis/demo_data.py &lt;live CoverSpec run dir&gt; &lt;plain-decoding run dir&gt;</code><br><br>then reload this page.</div>';
+    document.getElementById("controls").style.display = "none";
+    return;
+  }
+  const css = getComputedStyle(document.documentElement);
+  const C = n => css.getPropertyValue(n).trim();
+  const COL = { cs: C("--cs"), van: C("--van"), k0: C("--k0"), k4: C("--k4"), k8: C("--k8"), line: C("--line"), muted: C("--muted"), faint: C("--faint"), ink: C("--ink") };
+  const fmt = n => n.toLocaleString("en-US");
+  const kfmt = n => n >= 1000 ? (n / 1000).toFixed(n >= 100000 ? 0 : 1) + "K" : String(n);
+
+  // ---------------------------------------------------------------- precompute
+  const R = D.requests.length, N = D.cs.k.length, cs = D.cs;
+  const csT = new Float64Array(N), csTok = new Float64Array(N), ctx = new Float64Array(N), active = new Int32Array(N), off = new Int32Array(N);
+  let t = 0, tok = 0, offc = 0;
+  for (let i = 0; i < N; i++) {
+    t += cs.ms[i]; csT[i] = t;
+    let s = 0, c = 0, a = 0;
+    for (let j = 0; j < R; j++) { const e = cs.emitted[i * R + j]; if (e > 0) { s += e; c += cs.context[i * R + j]; a++; } }
+    tok += s; csTok[i] = tok; ctx[i] = c; active[i] = a;
+    if (cs.k[i] === 0) offc++; off[i] = offc;
+  }
+  const V = D.vanilla.ms.length, vT = new Float64Array(V + 1), vTok = new Float64Array(V + 1);
+  for (let i = 0; i < V; i++) { vT[i + 1] = vT[i] + D.vanilla.ms[i]; vTok[i + 1] = vTok[i] + D.vanilla.tokens[i]; }
+  const tailFrom = Math.floor(V * 0.9), tailRate = (vT[V] - vT[tailFrom]) / Math.max(1, vTok[V] - vTok[tailFrom]);
+  function vanTimeFor(tokens) {                       // plain decoding's time to produce this many tokens of the batch
+    if (tokens >= vTok[V]) return vT[V] + (tokens - vTok[V]) * tailRate;
+    let lo = 0, hi = V;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (vTok[m] < tokens) lo = m; else hi = m; }
+    const f = (tokens - vTok[lo]) / Math.max(1e-9, vTok[hi] - vTok[lo]);
+    return vT[lo] + f * (vT[hi] - vT[lo]);
+  }
+  function vanTokensAt(time) {
+    if (time >= vT[V]) return vTok[V];
+    let lo = 0, hi = V;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (vT[m] < time) lo = m; else hi = m; }
+    const f = (time - vT[lo]) / Math.max(1e-9, vT[hi] - vT[lo]);
+    return vTok[lo] + f * (vTok[hi] - vTok[lo]);
+  }
+  const maxT = Math.max(csT[N - 1], vT[V]), maxTok = Math.max(csTok[N - 1], vTok[V]);
+  let maxCtx = 0; for (let i = 0; i < N; i++) maxCtx = Math.max(maxCtx, ctx[i]);
+
+  // ---------------------------------------------------------------- header
+  const m = D.meta;
+  document.getElementById("sub").textContent = `${m.model} on ${m.gpu} · ${m.workload}, ${m.split} prompts · batch ${m.batch} (${R} requests) · seed ${m.seed} · ${fmt(N)} CoverSpec steps vs ${fmt(V)} plain-decoding steps`;
+  if (m.test_data) document.getElementById("banner").style.display = "block";
+
+  // ---------------------------------------------------------------- canvases
+  function setup(cv) {
+    const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = +cv.getAttribute("height");
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + "px";
+    const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { g, w, h };
+  }
+  const race = document.getElementById("race"), tl = document.getElementById("timeline");
+  const RP = { l: 76, r: 120, t: 10, b: 30 };
+  let raceBox, tlBox;
+
+  function drawRace(i) {
+    const { g, w, h } = raceBox = setup(race);
+    const X = s => RP.l + (s / maxT) * (w - RP.l - RP.r), Y = n => h - RP.b - (n / maxTok) * (h - RP.t - RP.b);
+    g.clearRect(0, 0, w, h);
+    g.font = "11px -apple-system, sans-serif"; g.fillStyle = COL.muted; g.strokeStyle = COL.line; g.lineWidth = 1;
+    for (let q = 0; q <= 4; q++) {                                   // recessive grid and axes
+      const n = maxTok * q / 4, y = Y(n);
+      g.beginPath(); g.moveTo(RP.l, y); g.lineTo(w - RP.r, y); g.stroke();
+      g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(kfmt(Math.round(n)), RP.l - 8, y);
+    }
+    const sStep = niceStep(maxT / 1000 / 6);
+    for (let s = 0; s <= maxT / 1000 + 1e-9; s += sStep) { g.textAlign = "center"; g.textBaseline = "top"; g.fillText(s + " s", X(s * 1000), h - RP.b + 8); }
+    g.save(); g.translate(12, (h - RP.b + RP.t) / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.fillText("tokens generated", 0, 0); g.restore();
+    const now = csT[i];
+    // plain decoding up to the same moment
+    g.strokeStyle = COL.van; g.lineWidth = 2; g.beginPath(); g.moveTo(X(0), Y(0));
+    const vEnd = Math.min(now, vT[V]);
+    for (let q = 1; q <= V && vT[q] <= vEnd; q += Math.max(1, Math.floor(V / 1500))) g.lineTo(X(vT[q]), Y(vTok[q]));
+    g.lineTo(X(vEnd), Y(vanTokensAt(vEnd))); g.stroke();
+    // CoverSpec up to now
+    g.strokeStyle = COL.cs; g.beginPath(); g.moveTo(X(0), Y(0));
+    for (let q = 0; q <= i; q += Math.max(1, Math.floor(N / 1500))) g.lineTo(X(csT[q]), Y(csTok[q]));
+    g.lineTo(X(now), Y(csTok[i])); g.stroke();
+    // heads and direct labels (text in ink, colored dot carries identity)
+    const heads = [[COL.cs, X(now), Y(csTok[i]), "CoverSpec", csTok[i]], [COL.van, X(vEnd), Y(vanTokensAt(vEnd)), "plain decoding", vanTokensAt(vEnd)]];
+    if (Math.abs(heads[0][2] - heads[1][2]) < 26) { const up = heads[0][2] <= heads[1][2] ? 0 : 1; heads[up][2] -= 13; heads[1 - up][2] += 13; }
+    for (const [col, x, y, name, n] of heads) {
+      g.fillStyle = col; g.beginPath(); g.arc(x, y, 4.5, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 2; g.stroke();
+      g.fillStyle = COL.ink; g.textAlign = "left"; g.textBaseline = "middle"; g.font = "600 11.5px -apple-system, sans-serif";
+      g.fillText(name, x + 9, y - 6); g.font = "11px -apple-system, sans-serif"; g.fillStyle = COL.muted; g.fillText(fmt(Math.round(n)) + " tokens", x + 9, y + 8);
+    }
+  }
+  function niceStep(x) { const p = Math.pow(10, Math.floor(Math.log10(x))); for (const f of [1, 2, 5, 10]) if (f * p >= x) return f * p; return 10 * p; }
+
+  const TL = { l: 58, r: 16, kTop: 4, kH: 26, gap: 12, cH: 82 };
+  function tlX(i) { return TL.l + (i / Math.max(1, N - 1)) * (tlBox.w - TL.l - TL.r); }
+  function drawTimeline(i) {
+    const { g, w, h } = tlBox = setup(tl);
+    g.clearRect(0, 0, w, h);
+    const span = w - TL.l - TL.r;
+    for (let px = 0; px < span; px++) {                              // k strip, one pixel column per slice of steps
+      const a = Math.floor(px / span * N), b = Math.max(a + 1, Math.floor((px + 1) / span * N));
+      let mx = 0; for (let q = a; q < b && q < N; q++) mx = Math.max(mx, cs.k[q]);
+      g.fillStyle = mx === 0 ? COL.k0 : (mx <= 4 ? COL.k4 : COL.k8); g.fillRect(TL.l + px, TL.kTop, 1.02, TL.kH);
+    }
+    g.font = "11px -apple-system, sans-serif"; g.fillStyle = COL.muted; g.textAlign = "right"; g.textBaseline = "middle";
+    g.fillText("k", TL.l - 8, TL.kTop + TL.kH / 2);
+    const cTop = TL.kTop + TL.kH + TL.gap, cBot = cTop + TL.cH, Yc = v => cBot - v / maxCtx * TL.cH;
+    g.strokeStyle = COL.line; g.lineWidth = 1;
+    for (const f of [0, 0.5, 1]) { const y = Yc(maxCtx * f); g.beginPath(); g.moveTo(TL.l, y); g.lineTo(w - TL.r, y); g.stroke(); g.fillText(kfmt(Math.round(maxCtx * f)), TL.l - 8, y); }
+    g.strokeStyle = COL.ink; g.lineWidth = 1.6; g.beginPath();
+    for (let px = 0; px <= span; px++) { const q = Math.min(N - 1, Math.floor(px / span * N)); const y = Yc(ctx[q]); px ? g.lineTo(TL.l + px, y) : g.moveTo(TL.l, y); }
+    g.stroke();
+    g.textAlign = "center"; g.textBaseline = "top"; g.fillText("decoding step", TL.l + span / 2, cBot + 6);
+    g.textAlign = "left"; g.fillText("context held by the batch (tokens)", TL.l + 4, cTop - 1);
+    const x = tlX(i);                                                // playhead
+    g.strokeStyle = "#d0442b"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, TL.kTop - 2); g.lineTo(x, cBot + 2); g.stroke();
+  }
+
+  // ---------------------------------------------------------------- step panel
+  const rowsEl = document.getElementById("rows"), sumEl = document.getElementById("stepsum");
+  const KPILL = k => k === 0 ? `<span class="pill" style="background:${COL.k0}">off</span>` : `<span class="pill" style="background:${k <= 4 ? COL.k4 : COL.k8};color:${k <= 4 ? COL.ink : "#fff"}">k = ${k}</span>`;
+  function drawStep(i) {
+    const k = cs.k[i];
+    let made = 0; for (let j = 0; j < R; j++) made += Math.max(0, cs.emitted[i * R + j]);
+    sumEl.innerHTML = `<span>step <b>${fmt(i + 1)}</b></span><span>${KPILL(k)} ${k ? "speculating" : "speculation off"}</span>` +
+      `<span><b>${active[i]}</b> requests still running</span><span>step time <b>${cs.ms[i].toFixed(1)} ms</b></span>` +
+      `<span>batch context <b>${kfmt(Math.round(ctx[i]))}</b> tokens</span><span><b>${made}</b> tokens this step</span>`;
+    let html = "";
+    for (let j = 0; j < R; j++) {
+      const o = i * R + j, e = cs.emitted[o], name = D.requests[j].replace(/^.*-(\d+)$/, "#$1");
+      if (e <= 0) { html += `<tr class="done"><td>${name}</td><td colspan="4">finished</td></tr>`; continue; }
+      const acc = cs.accepted[o], b = cs.budget[o], cv = cs.coverage[o];
+      let cells = "";
+      if (k > 0) for (let q = 0; q < k; q++) cells += `<span class="c ${q < acc ? "ok" : (q === acc ? "no" : "skip")}"></span>`;
+      if (e > (k > 0 ? acc : 0)) cells += `<span class="c new"></span>`;
+      html += `<tr><td>${name}</td><td>${kfmt(cs.context[o])}</td><td>${k ? b + "%" : "–"}</td><td>${k && cv >= 0 ? (cv / 100).toFixed(2) : "–"}</td>` +
+        `<td><span class="cells">${cells}<span style="margin-left:6px;color:${COL.muted}">${e}</span></span></td></tr>`;
+    }
+    rowsEl.innerHTML = html;
+  }
+
+  // ---------------------------------------------------------------- state and controls
+  let cur = 0, playing = false, last = 0, carry = 0;
+  const scrub = document.getElementById("scrub"), playBtn = document.getElementById("play"), count = document.getElementById("count");
+  scrub.max = N - 1;
+  function render() {
+    drawRace(cur); drawTimeline(cur); drawStep(cur);
+    scrub.value = cur; count.textContent = `step ${fmt(cur + 1)} of ${fmt(N)}`;
+    const s = vanTimeFor(csTok[cur]) / csT[cur];
+    document.getElementById("sSpeed").textContent = s.toFixed(2) + "×";
+    document.getElementById("sTok").textContent = fmt(csTok[cur]);
+    const pct = off[cur] === cur + 1 ? 100 : Math.min(99, Math.round(100 * off[cur] / (cur + 1)));
+    document.getElementById("sOff").textContent = pct + "%";
+  }
+  function go(i) { cur = Math.max(0, Math.min(N - 1, i)); render(); }
+  function setPlaying(p) { playing = p && cur < N - 1; playBtn.textContent = playing ? "Pause" : (cur >= N - 1 ? "Replay" : "Play"); if (playing) { last = performance.now(); carry = 0; requestAnimationFrame(tick); } }
+  function tick(now) {
+    if (!playing) return;
+    const sps = +document.getElementById("speed").value;
+    carry += (now - last) / 1000 * sps; last = now;
+    const n = Math.floor(carry); carry -= n;
+    if (n) go(cur + n);
+    if (cur >= N - 1) setPlaying(false); else requestAnimationFrame(tick);
+  }
+  playBtn.onclick = () => { if (!playing && cur >= N - 1) go(0); setPlaying(!playing); };
+  document.getElementById("back").onclick = () => { setPlaying(false); go(cur - 1); };
+  document.getElementById("fwd").onclick = () => { setPlaying(false); go(cur + 1); };
+  document.getElementById("nextswitch").onclick = () => { setPlaying(false); let q = cur + 1; while (q < N && cs.k[q] === cs.k[cur]) q++; go(q); };
+  scrub.oninput = () => { setPlaying(false); go(+scrub.value); };
+  document.addEventListener("keydown", e => {
+    if (e.target.tagName === "SELECT") return;
+    if (e.key === " ") { e.preventDefault(); playBtn.click(); }
+    if (e.key === "ArrowRight") { e.preventDefault(); setPlaying(false); go(cur + (e.shiftKey ? 100 : 1)); }
+    if (e.key === "ArrowLeft") { e.preventDefault(); setPlaying(false); go(cur - (e.shiftKey ? 100 : 1)); }
+  });
+  // timeline: click/drag to seek, hover tooltip
+  const tip = document.getElementById("tip");
+  function stepAt(ev) { const r = tl.getBoundingClientRect(); const f = (ev.clientX - r.left - TL.l) / (r.width - TL.l - TL.r); return Math.max(0, Math.min(N - 1, Math.round(f * (N - 1)))); }
+  let dragging = false;
+  tl.addEventListener("pointerdown", ev => { dragging = true; tl.setPointerCapture(ev.pointerId); setPlaying(false); go(stepAt(ev)); });
+  tl.addEventListener("pointerup", () => { dragging = false; });
+  tl.addEventListener("pointermove", ev => {
+    const q = stepAt(ev); if (dragging) go(q);
+    tip.style.display = "block"; tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px";
+    tip.textContent = `step ${fmt(q + 1)} · ${cs.k[q] ? "k = " + cs.k[q] : "speculation off"} · context ${kfmt(Math.round(ctx[q]))} tokens`;
+  });
+  tl.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+  // race: crosshair tooltip
+  race.addEventListener("pointermove", ev => {
+    const r = race.getBoundingClientRect(), f = (ev.clientX - r.left - RP.l) / (r.width - RP.l - RP.r);
+    if (f < 0 || f > 1) { tip.style.display = "none"; return; }
+    const time = f * maxT, c = time <= csT[cur] ? csTok[lowerBound(csT, time)] : null, v = time <= csT[cur] ? vanTokensAt(time) : null;
+    tip.style.display = "block"; tip.style.left = (ev.clientX + 12) + "px"; tip.style.top = (ev.clientY + 12) + "px";
+    tip.textContent = `${(time / 1000).toFixed(1)} s` + (c !== null ? ` · CoverSpec ${fmt(Math.round(c))} · plain ${fmt(Math.round(v))} tokens` : " · not reached yet");
+  });
+  race.addEventListener("pointerleave", () => { tip.style.display = "none"; });
+  function lowerBound(a, x) { let lo = 0, hi = a.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (a[m] < x) lo = m + 1; else hi = m; } return lo; }
+  window.addEventListener("resize", render);
+  render();
+})();
+</script>
+</body>
+</html>
