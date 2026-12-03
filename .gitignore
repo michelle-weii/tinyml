@@ -75,3 +75,4 @@ cross_gpu/**
 !cross_gpu/**/
 !cross_gpu/**/summary.json
 !cross_gpu/**/run_meta.json
+.DS_Store
