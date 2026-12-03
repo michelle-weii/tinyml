@@ -185,9 +185,10 @@ are accepted up to the first rejection, so the output distribution is unchanged.
 \fig{table1_speedup_by_method}
 \capt{Table 1}{Speedup over plain decoding for each method on the A6000 (left) and A100 (right) for Qwen3-1.7B, batch size 16, at most 16K output tokens.
 Results are averaged over \textbf{3 seeds}. {\color{cred}\textbf{Red}} indicates more than 10\% slower than plain decoding.
-$^*$Geometric mean over math, code and chat.}
+$^*$Geometric mean over math, code and chat. All runs are live on the GPU with every overhead included, speedups are adjusted for
+output length (plain decoding's time for the same tokens divided by the run's time), and baselines were tuned on dev prompts.}
 \vspace{0.5cm}
-\fig{fig1_speedup_vs_context}
+\figs{0.95}{fig1_speedup_vs_context}
 \capt{Figure 1}{\textbf{Lines:} speedup over plain decoding for CoverSpec and the best fixed ($k$, $b$), by the total context held by the batch (3 seeds).
 Speculation slows decoding at short context and helps at long context. Chat outputs are too short to benefit much.
 \textbf{Bars:} percentage of steps in which CoverSpec speculates. Gray regions show where the hand-tuned rule speculates. CoverSpec learns a similar
