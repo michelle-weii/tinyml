@@ -230,8 +230,8 @@ cache budget. In our 1.7B runs this fraction is only 13--22\% at $b=10\%$, so tu
 \vspace{0.4cm}
 {\footnotesize\raggedright
 \textbf{\color{cblue}Limitations.} Our full comparison covers a single model, Qwen3-1.7B, at batch size 16, and the gains shrink on the
-faster A100 (1.00x) and on the larger Qwen3-8B (0.93x). Because speedups vary by 10--20\% between seeds, differences of a few percent between
-methods are within noise.\par
+faster A100 (1.00x) and on the larger Qwen3-8B (0.93x). Speedups vary by 10--20\% between seeds, so the small gaps between CoverSpec, its variants
+and the simple rule (3\% or less) are within noise, although the larger effects hold across all seeds.\par
 \vspace{0.3cm}
 \textbf{\color{cblue}Future work.} Coverage and an adaptive budget should matter beyond about 460K tokens of batch context, where cache reads
 dominate each draft step, so we plan to test larger batches and longer outputs. We also want to cut the overhead of steps with speculation off,
