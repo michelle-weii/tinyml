@@ -1,0 +1,28 @@
+{
+  "model": "Qwen3-1.7B",
+  "selection": "simulated_dev_throughput",
+  "train_cycles": 3857278,
+  "dev_cycles": 1014016,
+  "variants": {
+    "full": {
+      "epoch": 3,
+      "dev_bce": 0.29964336300377137,
+      "simulated_dev_tokens_per_second": 761.5042660251743
+    },
+    "no_coverage": {
+      "epoch": 3,
+      "dev_bce": 0.30042258680472345,
+      "simulated_dev_tokens_per_second": 760.3031469161954
+    },
+    "single_alpha": {
+      "epoch": 6,
+      "dev_bce": 0.3001277197564671,
+      "simulated_dev_tokens_per_second": 764.1395743181656
+    },
+    "prompt_only": {
+      "epoch": 6,
+      "dev_bce": 0.30669299927539784,
+      "simulated_dev_tokens_per_second": 751.8389376538479
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "a100/predictors/Qwen3-1.7B/no_coverage.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 30.298397695994936,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1099256,
+  "logged_tokens": 1099152,
+  "cycle_s": 406.750201695133,
+  "prefill_s": 0.5685001099773217,
+  "logging_s": 23.410157849895768,
+  "wall_s": 430.7397753929836,
+  "tok_per_s_cycles": 2702.2777012015727,
+  "tok_per_s_wall": 2552.018789063765,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 432461,
+      "max_output": 8192,
+      "wall_s": 159.66663564997725,
+      "capped": 41,
+      "cycles": 3371,
+      "cycle_ms": 149824.176736176,
+      "logged_tokens": 432419,
+      "prefill_ms": 215.40981900761835,
+      "logging_ms": 9623.67660482414
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 452259,
+      "max_output": 8192,
+      "wall_s": 162.45879905400216,
+      "capped": 45,
+      "cycles": 3273,
+      "cycle_ms": 152985.17403873848,
+      "logged_tokens": 452214,
+      "prefill_ms": 244.71400398761034,
+      "logging_ms": 9225.556501274696
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 214536,
+      "max_output": 8192,
+      "wall_s": 108.61434068900417,
+      "capped": 17,
+      "cycles": 3985,
+      "cycle_ms": 103940.85092021851,
+      "logged_tokens": 214519,
+      "prefill_ms": 108.376286982093,
+      "logging_ms": 4560.924743796932
+    }
+  ]
+}

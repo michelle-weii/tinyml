@@ -1,0 +1,39 @@
+{
+  "model": "Qwen3-1.7B",
+  "gpu": "A100-80GB",
+  "workload": "chat",
+  "policy": "live_coverspec_k0-4-8_v2",
+  "k": null,
+  "b": null,
+  "seed": 1,
+  "split": "test",
+  "batch_size": 32,
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 2,
+  "max_new_tokens": 16384,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "chat_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "a100/predictors/Qwen3-1.7B/full.npz",
+  "live_v2": true,
+  "rule_ctx": null
+}

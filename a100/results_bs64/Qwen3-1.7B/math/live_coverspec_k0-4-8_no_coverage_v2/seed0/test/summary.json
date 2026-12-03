@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "a100/predictors/Qwen3-1.7B/no_coverage.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 29.959954979014583,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1104879,
+  "logged_tokens": 1104776,
+  "cycle_s": 392.3058448940574,
+  "prefill_s": 0.5585534060082864,
+  "logging_s": 24.454332852968946,
+  "wall_s": 417.3274205889902,
+  "tok_per_s_cycles": 2816.1089475950735,
+  "tok_per_s_wall": 2647.5111518927797,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 437600,
+      "max_output": 8192,
+      "wall_s": 155.8984607879829,
+      "capped": 41,
+      "cycles": 3362,
+      "cycle_ms": 145646.43451638403,
+      "logged_tokens": 437559,
+      "prefill_ms": 209.36553299543448,
+      "logging_ms": 10040.25631461991
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 449851,
+      "max_output": 8192,
+      "wall_s": 158.93732606701087,
+      "capped": 44,
+      "cycles": 3379,
+      "cycle_ms": 148859.20234161313,
+      "logged_tokens": 449806,
+      "prefill_ms": 244.51434801449068,
+      "logging_ms": 9831.273064395646
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 217428,
+      "max_output": 8192,
+      "wall_s": 102.49163373399642,
+      "capped": 16,
+      "cycles": 3869,
+      "cycle_ms": 97800.20803606021,
+      "logged_tokens": 217411,
+      "prefill_ms": 104.67352499836124,
+      "logging_ms": 4582.8034739533905
+    }
+  ]
+}

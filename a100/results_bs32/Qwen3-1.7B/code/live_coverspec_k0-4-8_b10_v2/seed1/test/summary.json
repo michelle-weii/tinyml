@@ -1,0 +1,93 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 2,
+  "max_new_tokens": 16384,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "code_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "a100/predictors/Qwen3-1.7B/full.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 29.893510943016736,
+  "batches": 4,
+  "requests": 100,
+  "output_tokens": 1243197,
+  "logged_tokens": 1243149,
+  "cycle_s": 959.0401086829952,
+  "prefill_s": 1.268389530974673,
+  "logging_s": 2.5795728389930446,
+  "wall_s": 962.9023938629834,
+  "tok_per_s_cycles": 1296.242971221671,
+  "tok_per_s_wall": 1291.0934773072142,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 32,
+      "output_tokens": 373437,
+      "max_output": 16384,
+      "wall_s": 264.5817731889838,
+      "capped": 11,
+      "cycles": 6036,
+      "cycle_ms": 263497.22448232933,
+      "logged_tokens": 373421,
+      "prefill_ms": 410.31646099872887,
+      "logging_ms": 670.6799856619909
+    },
+    {
+      "batch_id": 1,
+      "requests": 32,
+      "output_tokens": 430222,
+      "max_output": 16384,
+      "wall_s": 290.3663223570038,
+      "capped": 17,
+      "cycles": 5578,
+      "cycle_ms": 289191.8715874199,
+      "logged_tokens": 430205,
+      "prefill_ms": 405.0391099881381,
+      "logging_ms": 765.6626705720555
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 374726,
+      "max_output": 16384,
+      "wall_s": 265.12039035899215,
+      "capped": 11,
+      "cycles": 5348,
+      "cycle_ms": 264032.02217438957,
+      "logged_tokens": 374714,
+      "prefill_ms": 410.18177100340836,
+      "logging_ms": 675.0840516178869
+    },
+    {
+      "batch_id": 3,
+      "requests": 4,
+      "output_tokens": 64812,
+      "max_output": 16384,
+      "wall_s": 142.8339079580037,
+      "capped": 3,
+      "cycles": 10470,
+      "cycle_ms": 142318.99043885642,
+      "logged_tokens": 64809,
+      "prefill_ms": 42.8521889843978,
+      "logging_ms": 468.14613114111125
+    }
+  ]
+}

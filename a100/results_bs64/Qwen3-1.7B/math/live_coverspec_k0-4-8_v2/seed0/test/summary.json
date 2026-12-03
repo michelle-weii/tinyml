@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": "a100/predictors/Qwen3-1.7B/full.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 29.70011896302458,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1100587,
+  "logged_tokens": 1100481,
+  "cycle_s": 426.83510096289683,
+  "prefill_s": 0.5681114830076694,
+  "logging_s": 1.9560773290868383,
+  "wall_s": 429.3686523780052,
+  "tok_per_s_cycles": 2578.2345395620605,
+  "tok_per_s_wall": 2563.2681703811745,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 429303,
+      "max_output": 8192,
+      "wall_s": 156.87568133100285,
+      "capped": 39,
+      "cycles": 3162,
+      "cycle_ms": 155865.09571783245,
+      "logged_tokens": 429264,
+      "prefill_ms": 217.3454150033649,
+      "logging_ms": 790.4897361586336
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 452569,
+      "max_output": 8192,
+      "wall_s": 162.36901980699622,
+      "capped": 46,
+      "cycles": 3261,
+      "cycle_ms": 161385.6836896448,
+      "logged_tokens": 452522,
+      "prefill_ms": 244.9708039930556,
+      "logging_ms": 735.5869213643018
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 218715,
+      "max_output": 8192,
+      "wall_s": 110.12395124000614,
+      "capped": 19,
+      "cycles": 3765,
+      "cycle_ms": 109584.32155541959,
+      "logged_tokens": 218695,
+      "prefill_ms": 105.79526401124895,
+      "logging_ms": 430.00067156390287
+    }
+  ]
+}

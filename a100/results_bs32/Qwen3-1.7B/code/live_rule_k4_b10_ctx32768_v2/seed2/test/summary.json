@@ -1,0 +1,92 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 2,
+  "max_new_tokens": 16384,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "code_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "rule",
+  "live_k": [
+    4
+  ],
+  "live_b": [
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B.json",
+  "predictor": null,
+  "live_v2": true,
+  "rule_ctx": 32768,
+  "model_load_s": 33.35651668900391,
+  "batches": 4,
+  "requests": 100,
+  "output_tokens": 1257180,
+  "logged_tokens": 1257128,
+  "cycle_s": 915.7315210944798,
+  "prefill_s": 1.2751613219734281,
+  "logging_s": 48.171571894490626,
+  "wall_s": 965.1923981339787,
+  "tok_per_s_cycles": 1372.8128507550816,
+  "tok_per_s_wall": 1302.5175109444763,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 32,
+      "output_tokens": 363228,
+      "max_output": 16384,
+      "wall_s": 260.96680730200023,
+      "capped": 13,
+      "cycles": 4329,
+      "cycle_ms": 246910.37434575264,
+      "logged_tokens": 363214,
+      "prefill_ms": 411.5021959878504,
+      "logging_ms": 13641.604791249847
+    },
+    {
+      "batch_id": 1,
+      "requests": 32,
+      "output_tokens": 452861,
+      "max_output": 16384,
+      "wall_s": 302.956150907994,
+      "capped": 20,
+      "cycles": 4756,
+      "cycle_ms": 284972.60036619264,
+      "logged_tokens": 452841,
+      "prefill_ms": 408.669791999273,
+      "logging_ms": 17571.36842177715
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 376664,
+      "max_output": 16384,
+      "wall_s": 266.21699014498154,
+      "capped": 15,
+      "cycles": 4309,
+      "cycle_ms": 251781.6087648389,
+      "logged_tokens": 376649,
+      "prefill_ms": 413.3614439924713,
+      "logging_ms": 14018.821806152118
+    },
+    {
+      "batch_id": 3,
+      "requests": 4,
+      "output_tokens": 64427,
+      "max_output": 16384,
+      "wall_s": 135.05244977900293,
+      "capped": 3,
+      "cycles": 9746,
+      "cycle_ms": 132066.93761769566,
+      "logged_tokens": 64424,
+      "prefill_ms": 41.62788999383338,
+      "logging_ms": 2939.776875311509
+    }
+  ]
+}

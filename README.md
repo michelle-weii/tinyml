@@ -153,7 +153,18 @@ Like-for-like: vanilla's time for exactly the tokens each run produced, divided 
 
 ![speedup vs batch context, A100](figures/a100/fig_why_speedup.png)
 
-### Batch size (measured speedup over vanilla, math / code, mean of 3 seeds)
+### Batch size: average speedup over vanilla
+Geometric mean of math and code, then mean (range) over 3 seeds. Measured.
+
+| batch | max output tokens | CoverSpec | no coverage | k only | simple rule | best fixed |
+|---|---|---|---|---|---|---|
+| 16 | 16K | 1.05x (1.04-1.05) | 1.07x (1.05-1.08) | 1.03x (0.98-1.06) | 1.09x (1.07-1.10) | 1.01x (1.00-1.01) |
+| 32 | 16K | 1.20x (1.19-1.22) | 1.25x (1.22-1.30) | 1.19x (1.18-1.21) | 1.25x (1.19-1.29) | 1.21x (1.20-1.23) |
+| 64 | 8K | 1.09x (1.08-1.10) | 1.17x (1.12-1.19) | 1.10x (1.08-1.12) | 1.17x (1.16-1.18) | 1.11x (1.08-1.14) |
+| 128 | 3K | 0.86x (0.85-0.88) | 0.92x (0.90-0.94) | 0.88x (0.84-0.92) | 0.96x (0.94-0.98) | 0.92x (0.92-0.93) |
+
+The same, split into math / code (mean of 3 seeds):
+
 | batch | max output tokens | CoverSpec | no coverage | k only | simple rule | best fixed |
 |---|---|---|---|---|---|---|
 | 16 | 16K | 1.04 / 1.05 | 1.03 / 1.11 | 1.04 / 1.03 | 1.06 / 1.12 | 1.02 / 1.00 |
@@ -175,13 +186,15 @@ on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat 
 ### Data for plots
 | file | one row per | use it for |
 |---|---|---|
+| [figures/a100/batch_sizes_avg.csv](figures/a100/batch_sizes_avg.csv) | batch size, method | average speedup vs batch size, with min and max over seeds |
 | [figures/a100/batch_sizes.csv](figures/a100/batch_sizes.csv) | batch size, workload, seed, method | speedup vs batch size (math and code) |
 | [figures/a100/why_speedup.csv](figures/a100/why_speedup.csv) | workload, seed, method, context bin, speculating or not | batch 16: like-for-like speedup = sum of `vanilla_ms` / sum of `ms` |
 | [figures/a100/table_like_for_like.md](figures/a100/table_like_for_like.md) | method | the batch-16 table above |
 | [figures/a6000/runs.csv](figures/a6000/runs.csv), [figures/a6000/why_speedup.csv](figures/a6000/why_speedup.csv) | same layouts | the A6000 results |
 
 `speedup` is always tokens/s divided by vanilla's at the same seed, batch size and GPU. Scripts:
-[analysis/a100_batch_sizes.py](analysis/a100_batch_sizes.py), [analysis/why_speedup.py](analysis/why_speedup.py) (`a100`).
+[analysis/a100_batch_sizes.py](analysis/a100_batch_sizes.py), [analysis/a100_batch_table.py](analysis/a100_batch_table.py), [analysis/why_speedup.py](analysis/why_speedup.py) (`a100`).
+Per-run summaries: `a100/results*/` (batch 16: `results`, `results_live`, `results_control`; larger: `results_bs32`, `results_bs64`, `results_bs128`).
 
 ---
 
