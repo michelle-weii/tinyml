@@ -10,71 +10,97 @@
 \setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\definecolor{cblue}{HTML}{1B3F7A}
-\definecolor{cdeep}{HTML}{1B3F7A}
-\definecolor{cpale}{HTML}{E7F1FB}
-\definecolor{caccent}{HTML}{A31F34}
-\definecolor{ctint}{HTML}{FAEDEF}
-\definecolor{cred}{HTML}{A31F34}
+\definecolor{cblue}{HTML}{24408A}
+\definecolor{cdeep}{HTML}{24408A}
+\definecolor{cpale}{HTML}{E8EEF9}
+\definecolor{caccent}{HTML}{F0AB35}
+\definecolor{ctint}{HTML}{F3F4F6}
+\definecolor{cred}{HTML}{B3283C}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
-\definecolor{cbright}{HTML}{62B4EC}
+\definecolor{cteal}{HTML}{1F9E89}
+\definecolor{crose}{HTML}{D65A6E}
+\definecolor{cbright}{HTML}{4A7BD0}
 \definecolor{cink}{HTML}{1B2530}
 \definecolor{cmute}{HTML}{56636F}
 \newcommand{\sm}{\fontsize{8}{9.6}\selectfont}
 \newcommand{\xs}{\fontsize{7}{8.4}\selectfont}
 \begin{document}
 \begin{tikzpicture}[x=1cm,y=1cm,text=cink]
-\node[inner sep=0pt,anchor=west,text=cmute,font=\sm\bfseries] at (0.000,3.550) {Qwen3-1.7B $\cdot$ A100 $\cdot$ math and code};
-\filldraw[fill=cbright,draw=white,line width=0.25mm] (5.200,3.550) circle (0.14);
-\node[inner sep=0pt,anchor=west,font=\sm] at (5.420,3.550) {CoverSpec};
-\filldraw[fill=cdeep,draw=white,line width=0.25mm] (7.150,3.550) circle (0.14);
-\node[inner sep=0pt,anchor=west,font=\sm] at (7.370,3.550) {simple rule};
-\filldraw[fill=caccent,draw=white,line width=0.25mm] (9.200,3.550) circle (0.14);
-\node[inner sep=0pt,anchor=west,font=\sm] at (9.420,3.550) {best fixed ($k$, $b$)};
-\draw[cgray,line width=0.5mm,dashed] (11.55,3.55) -- (11.95,3.55);
-\node[inner sep=0pt,anchor=west,font=\sm] at (12.050,3.550) {plain decoding};
-\node[inner sep=0pt,rotate=90,align=center,text=cmute,font=\sm] at (0.120,1.400) {speedup over\\plain decoding};
-\node[inner sep=0pt,anchor=east,text=cmute,font=\xs] at (1.230,0.373) {0.8};
-\draw[cpale,line width=0.25mm] (1.35,0.373) -- (14.2,0.373);
-\node[inner sep=0pt,anchor=east,text=cmute,font=\xs] at (1.230,1.307) {1.0};
-\draw[cgray,line width=0.5mm,dashed] (1.35,1.307) -- (14.2,1.307);
-\node[inner sep=0pt,anchor=east,text=cmute,font=\xs] at (1.230,2.240) {1.2};
-\draw[cpale,line width=0.25mm] (1.35,2.240) -- (14.2,2.240);
-\draw[cbright,line width=0.6mm] (2.106,1.483) -- (2.106,1.538);\filldraw[fill=cbright,draw=white,line width=0.25mm] (2.106,1.519) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (2.106,1.788) {1.05};
-\draw[cdeep,line width=0.6mm] (2.956,1.649) -- (2.956,1.771);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (2.956,1.721) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (2.956,2.021) {1.09};
-\draw[caccent,line width=0.6mm] (3.806,1.311) -- (3.806,1.364);\filldraw[fill=caccent,draw=white,line width=0.25mm] (3.806,1.344) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (3.806,1.614) {1.01};
-\node[inner sep=0pt,font=\bfseries] at (2.956,-0.300) {batch 16};
-\node[inner sep=0pt,text=cmute,font=\sm] at (2.956,-0.720) {16K max output};
-\draw[cbright,line width=0.6mm] (5.319,2.188) -- (5.319,2.310);\filldraw[fill=cbright,draw=white,line width=0.25mm] (5.319,2.256) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (5.319,2.560) {1.20};
-\draw[cdeep,line width=0.6mm] (6.169,2.208) -- (6.169,2.648);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (6.169,2.468) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (6.169,2.898) {1.25};
-\draw[caccent,line width=0.6mm] (7.019,2.228) -- (7.019,2.373);\filldraw[fill=caccent,draw=white,line width=0.25mm] (7.019,2.279) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (7.019,2.623) {1.21};
-\node[inner sep=0pt,font=\bfseries] at (6.169,-0.300) {batch 32};
-\node[inner sep=0pt,text=cmute,font=\sm] at (6.169,-0.720) {16K max output};
-\draw[cbright,line width=0.6mm] (8.531,1.659) -- (8.531,1.758);\filldraw[fill=cbright,draw=white,line width=0.25mm] (8.531,1.722) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (8.531,2.008) {1.09};
-\draw[cdeep,line width=0.6mm] (9.381,2.034) -- (9.381,2.165);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (9.381,2.101) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (9.381,2.415) {1.17};
-\draw[caccent,line width=0.6mm] (10.231,1.668) -- (10.231,1.941);\filldraw[fill=caccent,draw=white,line width=0.25mm] (10.231,1.836) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (10.231,2.191) {1.11};
-\node[inner sep=0pt,font=\bfseries] at (9.381,-0.300) {batch 64};
-\node[inner sep=0pt,text=cmute,font=\sm] at (9.381,-0.720) {8K max output};
-\draw[cbright,line width=0.6mm] (11.744,0.599) -- (11.744,0.751);\filldraw[fill=cbright,draw=white,line width=0.25mm] (11.744,0.658) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (11.744,0.329) {0.86};
-\draw[cdeep,line width=0.6mm] (12.594,1.035) -- (12.594,1.235);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (12.594,1.121) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (12.594,0.765) {0.96};
-\draw[caccent,line width=0.6mm] (13.444,0.924) -- (13.444,0.971);\filldraw[fill=caccent,draw=white,line width=0.25mm] (13.444,0.945) circle (0.14);
-\node[inner sep=0pt,font=\xs] at (13.444,0.654) {0.92};
-\node[inner sep=0pt,font=\bfseries] at (12.594,-0.300) {batch 128};
-\node[inner sep=0pt,text=cmute,font=\sm] at (12.594,-0.720) {3K max output};
+\filldraw[fill=cbright,draw=white,line width=0.25mm] (1.450,3.450) circle (0.14);
+\node[inner sep=0pt,anchor=west,font=\sm] at (1.650,3.450) {CoverSpec};
+\filldraw[fill=cteal,draw=white,line width=0.25mm] (3.350,3.450) circle (0.14);
+\node[inner sep=0pt,anchor=west,font=\sm] at (3.550,3.450) {no coverage};
+\filldraw[fill=crose,draw=white,line width=0.25mm] (5.450,3.450) circle (0.14);
+\node[inner sep=0pt,anchor=west,font=\sm] at (5.650,3.450) {$k$ only};
+\filldraw[fill=cdeep,draw=white,line width=0.25mm] (6.900,3.450) circle (0.14);
+\node[inner sep=0pt,anchor=west,font=\sm] at (7.100,3.450) {simple rule};
+\filldraw[fill=caccent,draw=white,line width=0.25mm] (8.800,3.450) circle (0.14);
+\node[inner sep=0pt,anchor=west,font=\sm] at (9.000,3.450) {best fixed ($k$, $b$)};
+\draw[cgray,line width=0.5mm,dashed] (11.40,3.45) -- (11.90,3.45);
+\node[inner sep=0pt,anchor=west,font=\sm] at (12.000,3.450) {plain decoding};
+\node[inner sep=0pt,rotate=90,align=center,text=cmute,font=\sm] at (0.120,1.450) {speedup over\\plain decoding};
+\fill[clight!45] (4.562,-1.5) rectangle (7.775,2.9);
+\fill[clight!45] (10.987,-1.5) rectangle (14.200,2.9);
+\node[inner sep=0pt,anchor=east,text=cmute,font=\xs] at (1.230,0.104) {0.8};
+\draw[clight,line width=0.25mm] (1.35,0.104) -- (14.2,0.104);
+\node[inner sep=0pt,anchor=east,text=cmute,font=\xs] at (1.230,1.139) {1.0};
+\draw[cgray,line width=0.5mm,dashed] (1.35,1.139) -- (14.2,1.139);
+\node[inner sep=0pt,anchor=east,text=cmute,font=\xs] at (1.230,2.175) {1.2};
+\draw[clight,line width=0.25mm] (1.35,2.175) -- (14.2,2.175);
+\draw[cbright,line width=0.6mm] (1.756,1.335) -- (1.756,1.396);\filldraw[fill=cbright,draw=white,line width=0.25mm] (1.756,1.374) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (1.756,1.674) {1.05};
+\draw[cteal,line width=0.6mm] (2.356,1.420) -- (2.356,1.567);\filldraw[fill=cteal,draw=white,line width=0.25mm] (2.356,1.482) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (2.356,1.782) {1.07};
+\draw[crose,line width=0.6mm] (2.956,1.058) -- (2.956,1.474);\filldraw[fill=crose,draw=white,line width=0.25mm] (2.956,1.316) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (2.956,1.674) {1.03};
+\draw[cdeep,line width=0.6mm] (3.556,1.519) -- (3.556,1.654);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (3.556,1.599) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (3.556,1.899) {1.09};
+\draw[caccent,line width=0.6mm] (4.156,1.144) -- (4.156,1.203);\filldraw[fill=caccent,draw=white,line width=0.25mm] (4.156,1.181) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (4.156,1.481) {1.01};
+\node[inner sep=0pt,font=\bfseries] at (2.956,-0.280) {batch 16};
+\node[inner sep=0pt,text=cmute,font=\sm] at (2.956,-0.700) {outputs up to 16K};
+\node[inner sep=0pt,text=cmute,font=\sm] at (2.956,-1.120) {\textbf{7.4K} context / request};
+\draw[cbright,line width=0.6mm] (4.969,2.117) -- (4.969,2.253);\filldraw[fill=cbright,draw=white,line width=0.25mm] (4.969,2.193) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (4.969,2.493) {1.20};
+\draw[cteal,line width=0.6mm] (5.569,2.290) -- (5.569,2.683);\filldraw[fill=cteal,draw=white,line width=0.25mm] (5.569,2.434) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (5.569,2.883) {1.25};
+\draw[crose,line width=0.6mm] (6.169,2.064) -- (6.169,2.248);\filldraw[fill=crose,draw=white,line width=0.25mm] (6.169,2.147) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (6.169,2.448) {1.19};
+\draw[cdeep,line width=0.6mm] (6.769,2.140) -- (6.769,2.628);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (6.769,2.428) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (6.769,2.828) {1.25};
+\draw[caccent,line width=0.6mm] (7.369,2.162) -- (7.369,2.323);\filldraw[fill=caccent,draw=white,line width=0.25mm] (7.369,2.218) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (7.369,2.523) {1.21};
+\node[inner sep=0pt,font=\bfseries] at (6.169,-0.280) {batch 32};
+\node[inner sep=0pt,text=cmute,font=\sm] at (6.169,-0.700) {outputs up to 16K};
+\node[inner sep=0pt,text=cmute,font=\sm] at (6.169,-1.120) {\textbf{7.4K} context / request};
+\draw[cbright,line width=0.6mm] (8.181,1.530) -- (8.181,1.640);\filldraw[fill=cbright,draw=white,line width=0.25mm] (8.181,1.600) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (8.181,1.900) {1.09};
+\draw[cteal,line width=0.6mm] (8.781,1.785) -- (8.781,2.135);\filldraw[fill=cteal,draw=white,line width=0.25mm] (8.781,1.994) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (8.781,2.335) {1.17};
+\draw[crose,line width=0.6mm] (9.381,1.550) -- (9.381,1.774);\filldraw[fill=crose,draw=white,line width=0.25mm] (9.381,1.639) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (9.381,1.974) {1.10};
+\draw[cdeep,line width=0.6mm] (9.981,1.947) -- (9.981,2.092);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (9.981,2.021) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (9.981,2.321) {1.17};
+\draw[caccent,line width=0.6mm] (10.581,1.540) -- (10.581,1.844);\filldraw[fill=caccent,draw=white,line width=0.25mm] (10.581,1.727) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (10.581,2.044) {1.11};
+\node[inner sep=0pt,font=\bfseries] at (9.381,-0.280) {batch 64};
+\node[inner sep=0pt,text=cmute,font=\sm] at (9.381,-0.700) {outputs up to 8K};
+\node[inner sep=0pt,text=cmute,font=\sm] at (9.381,-1.120) {\textbf{4.2K} context / request};
+\draw[cbright,line width=0.6mm] (11.394,0.354) -- (11.394,0.523);\filldraw[fill=cbright,draw=white,line width=0.25mm] (11.394,0.419) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (11.394,0.119) {0.86};
+\draw[cteal,line width=0.6mm] (11.994,0.616) -- (11.994,0.839);\filldraw[fill=cteal,draw=white,line width=0.25mm] (11.994,0.701) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (11.994,0.401) {0.92};
+\draw[crose,line width=0.6mm] (12.594,0.309) -- (12.594,0.703);\filldraw[fill=crose,draw=white,line width=0.25mm] (12.594,0.508) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (12.594,0.109) {0.88};
+\draw[cdeep,line width=0.6mm] (13.194,0.838) -- (13.194,1.060);\filldraw[fill=cdeep,draw=white,line width=0.25mm] (13.194,0.934) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (13.194,0.634) {0.96};
+\draw[caccent,line width=0.6mm] (13.794,0.714) -- (13.794,0.766);\filldraw[fill=caccent,draw=white,line width=0.25mm] (13.794,0.738) circle (0.14);
+\node[inner sep=0pt,font=\xs] at (13.794,0.438) {0.92};
+\node[inner sep=0pt,font=\bfseries] at (12.594,-0.280) {batch 128};
+\node[inner sep=0pt,text=cmute,font=\sm] at (12.594,-0.700) {outputs up to 3K};
+\node[inner sep=0pt,text=cmute,font=\sm] at (12.594,-1.120) {\textbf{1.8K} context / request};
 \draw[cdeep!40,line width=0.25mm] (1.35,0) -- (14.2,0);
-\draw[cdeep!30,line width=0.3mm,dotted] (7.775,-0.85) -- (7.775,2.8);
 \end{tikzpicture}
 \end{document}

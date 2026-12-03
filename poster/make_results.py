@@ -7,7 +7,7 @@ Used on the poster:   results_both (table), context_both (speedup and how often 
 One GPU per file:     results_table_<gpu>, speedup_vs_context_<gpu>, when_it_speculates_<gpu>  (to paste side by side)
 
 A6000: figures/a6000/why_speedup.csv (like-for-like: plain decoding's estimated time for the same tokens / the run's time).
-A100:  figures/a100/batch_sizes_avg.csv (measured, geometric mean of math and code).
+A100:  figures/a100/batch_sizes_avg.csv (measured, geometric mean of math and code), batch_context.csv.
 """
 import collections
 import csv
@@ -299,34 +299,37 @@ def dot(c, x, y):
 
 
 def batch_sizes():
-    H, lo, hi = 2.8, 0.72, 1.32
+    H, lo, hi = 2.9, 0.78, 1.34
     Y = lambda v: (v - lo) / (hi - lo) * H
     r = {(int(x["batch"]), x["method"]): x for x in csv.DictReader(open(f"{FIG}/a100/batch_sizes_avg.csv"))}
-    S = [("CoverSpec", "cbright", "CoverSpec"), ("simple rule", "cdeep", "simple rule"), ("best fixed", "caccent", "best fixed ($k$, $b$)")]
-    o = [node(0, H + 0.75, r"Qwen3-1.7B $\cdot$ A100 $\cdot$ math and code", "anchor=west,text=cmute,font=\\sm\\bfseries")]
-    lx = 5.2
-    for (_, c, t), w in zip(S, (1.95, 2.05, 0)):
-        o += [dot(c, lx, H + 0.75), node(lx + 0.22, H + 0.75, t, "anchor=west,font=\\sm")]
+    ctx = {int(x["batch"]): x for x in csv.DictReader(open(f"{FIG}/a100/batch_context.csv"))}
+    S = [("CoverSpec", "cbright", "CoverSpec", 1.9), ("no coverage", "cteal", "no coverage", 2.1), ("k only", "crose", "$k$ only", 1.45),
+         ("simple rule", "cdeep", "simple rule", 1.9), ("best fixed", "caccent", "best fixed ($k$, $b$)", 2.7)]
+    o, lx = [], LEFT
+    for _, c, t, w in S:
+        o += [dot(c, lx + 0.1, H + 0.55), node(lx + 0.3, H + 0.55, t, "anchor=west,font=\\sm")]
         lx += w
-    o.append(f"\\draw[cgray,line width=0.5mm,dashed] (11.55,{H + 0.75}) -- (11.95,{H + 0.75});")
-    o.append(node(12.05, H + 0.75, "plain decoding", "anchor=west,font=\\sm"))
+    o.append(f"\\draw[cgray,line width=0.5mm,dashed] ({lx:.2f},{H + 0.55}) -- ({lx + 0.5:.2f},{H + 0.55});")
+    o.append(node(lx + 0.6, H + 0.55, "plain decoding", "anchor=west,font=\\sm"))
     o.append(node(0.12, H / 2, r"speedup over\\plain decoding", "rotate=90,align=center,text=cmute,font=\\sm"))
+    G = (14.2 - LEFT) / 4
+    for i in (1, 3):                                      # alternate light bands, one per batch size
+        o.append(f"\\fill[clight!45] ({LEFT + i * G:.3f},-1.5) rectangle ({LEFT + (i + 1) * G:.3f},{H});")
     for v in (0.8, 1.0, 1.2):
         o.append(node(LEFT - 0.12, Y(v), f"{v:.1f}", "anchor=east,text=cmute,font=\\xs"))
-        o.append(f"\\draw[{'cgray,line width=0.5mm,dashed' if v == 1 else 'cpale,line width=0.25mm'}] ({LEFT},{Y(v):.3f}) -- (14.2,{Y(v):.3f});")
-    G = (14.2 - LEFT) / 4
+        o.append(f"\\draw[{'cgray,line width=0.5mm,dashed' if v == 1 else 'clight,line width=0.25mm'}] ({LEFT},{Y(v):.3f}) -- (14.2,{Y(v):.3f});")
     for i, (b, cap) in enumerate(((16, 16), (32, 16), (64, 8), (128, 3))):
         cx = LEFT + (i + 0.5) * G
-        for j, (m, c, _) in enumerate(S):
-            x, d = cx + (j - 1) * 0.85, r[b, m]
+        for j, (m, c, _, _) in enumerate(S):
+            x, d = cx + (j - 2) * 0.6, r[b, m]
             assert int(d["max_output_K"]) == cap
             a, l, h = (float(d[k]) for k in ("speedup", "min", "max"))
             o.append(f"\\draw[{c},line width=0.6mm] ({x:.3f},{Y(l):.3f}) -- ({x:.3f},{Y(h):.3f});{dot(c, x, Y(a))}")
-            o.append(node(x, Y(l) - 0.27 if a < 1 else Y(h) + 0.25, f"{a:.2f}", "font=\\xs"))
-        o.append(node(cx, -0.3, f"batch {b}", "font=\\bfseries"))
-        o.append(node(cx, -0.72, f"{cap}K max output", "text=cmute,font=\\sm"))
+            o.append(node(x, min(Y(l), Y(a) - 0.1) - 0.2 if a < 1 else max(Y(h), Y(a) + 0.1) + 0.2, f"{a:.2f}", "font=\\xs"))
+        o.append(node(cx, -0.28, f"batch {b}", "font=\\bfseries"))
+        o.append(node(cx, -0.7, f"outputs up to {cap}K", "text=cmute,font=\\sm"))
+        o.append(node(cx, -1.12, rf"\textbf{{{int(ctx[b]['context_per_request']) / 1000:.1f}K}} context / request", "text=cmute,font=\\sm"))
     o.append(f"\\draw[cdeep!40,line width=0.25mm] ({LEFT},0) -- (14.2,0);")
-    o.append(f"\\draw[cdeep!30,line width=0.3mm,dotted] ({LEFT + 2 * G:.3f},-0.85) -- ({LEFT + 2 * G:.3f},{H});")
     write("batch_sizes", "Speedup by batch size, A100", o)
 
 

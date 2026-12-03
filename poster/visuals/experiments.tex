@@ -10,16 +10,18 @@
 \setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\definecolor{cblue}{HTML}{1B3F7A}
-\definecolor{cdeep}{HTML}{1B3F7A}
-\definecolor{cpale}{HTML}{E7F1FB}
-\definecolor{caccent}{HTML}{A31F34}
-\definecolor{ctint}{HTML}{FAEDEF}
-\definecolor{cred}{HTML}{A31F34}
+\definecolor{cblue}{HTML}{24408A}
+\definecolor{cdeep}{HTML}{24408A}
+\definecolor{cpale}{HTML}{E8EEF9}
+\definecolor{caccent}{HTML}{F0AB35}
+\definecolor{ctint}{HTML}{F3F4F6}
+\definecolor{cred}{HTML}{B3283C}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
-\definecolor{cbright}{HTML}{62B4EC}
+\definecolor{cteal}{HTML}{1F9E89}
+\definecolor{crose}{HTML}{D65A6E}
+\definecolor{cbright}{HTML}{4A7BD0}
 \definecolor{cink}{HTML}{1B2530}
 \definecolor{cmute}{HTML}{56636F}
 % column centers: draft length, cache budget, coverage, off switch
@@ -79,8 +81,8 @@
   \node[anchor=west,inner sep=0pt,text=cmute,font=\sm] at (0,-8.72) {Test prompts};
   \begin{scope}[every node/.style={font=\fontsize{9}{11}\selectfont\bfseries}]
     \fill[cblue] (0,-9.55) rectangle (4.70,-8.95);      \node[text=white] at (2.35,-9.25) {160 math};
-    \fill[caccent] (4.76,-9.55) rectangle (7.70,-8.95);   \node[text=white]  at (6.23,-9.25) {100 code};
-    \fill[cbright] (7.76,-9.55) rectangle (10.70,-8.95);  \node[text=cink] at (9.23,-9.25) {100 chat};
+    \fill[caccent] (4.76,-9.55) rectangle (7.70,-8.95);   \node[text=cink]  at (6.23,-9.25) {100 code};
+    \fill[cbright] (7.76,-9.55) rectangle (10.70,-8.95);  \node[text=white] at (9.23,-9.25) {100 chat};
     \fill[cgray]  (10.76,-9.55) rectangle (11.64,-8.95); \node[anchor=west,inner sep=0pt] at (11.8,-9.25) {30 AIME 2026};
   \end{scope}
 \end{tikzpicture}

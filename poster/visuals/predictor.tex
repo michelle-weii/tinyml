@@ -10,16 +10,18 @@
 \setmathfont{latinmodern-math.otf}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
-\definecolor{cblue}{HTML}{1B3F7A}
-\definecolor{cdeep}{HTML}{1B3F7A}
-\definecolor{cpale}{HTML}{E7F1FB}
-\definecolor{caccent}{HTML}{A31F34}
-\definecolor{ctint}{HTML}{FAEDEF}
-\definecolor{cred}{HTML}{A31F34}
+\definecolor{cblue}{HTML}{24408A}
+\definecolor{cdeep}{HTML}{24408A}
+\definecolor{cpale}{HTML}{E8EEF9}
+\definecolor{caccent}{HTML}{F0AB35}
+\definecolor{ctint}{HTML}{F3F4F6}
+\definecolor{cred}{HTML}{B3283C}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
-\definecolor{cbright}{HTML}{62B4EC}
+\definecolor{cteal}{HTML}{1F9E89}
+\definecolor{crose}{HTML}{D65A6E}
+\definecolor{cbright}{HTML}{4A7BD0}
 \definecolor{cink}{HTML}{1B2530}
 \definecolor{cmute}{HTML}{56636F}
 \newcommand{\sm}{\fontsize{8}{9.6}\selectfont}
@@ -44,7 +46,7 @@
   \node[anchor=west,inner sep=0pt,align=left] at (4.85,-0.975) {\textbf{Was each draft token accepted?}\\[-1pt]{\sm\color{cmute}3.8M cycles: 350 prompts, 9 settings each}};
   \node[anchor=west,inner sep=0pt,align=left] at (4.85,-2.025) {\textbf{How long did each cycle take?}\\[-1pt]{\sm\color{cmute}timed separately on each GPU type}};
   \node[tag,fill=cblue,text=white] at (12.2,-0.975) {trains the predictor};
-  \node[tag,fill=caccent,text=white] at (12.2,-2.025) {fits the latency model $T$};
+  \node[tag,fill=caccent,text=cink] at (12.2,-2.025) {fits the latency model $T$};
   \draw[flow] (3.8,-0.975) -- (4.6,-0.975); \draw[flow] (3.8,-2.025) -- (4.6,-2.025);
   % ---- coverage (bar heights are attention shares x 3.4: 0.36 + 0.35 = 71% kept)
   \head{-3.05}{Coverage: how much attention the draft keeps}
@@ -53,14 +55,14 @@
   \node[text=cmute,font=\sm,align=center] at (3.04,-4.25) {cached tokens\\(height = attention)};
   \fill[cbright,rounded corners=0.4mm] (0,-5.53) rectangle (4.30,-5.1);
   \fill[cskip,rounded corners=0.4mm] (4.36,-5.53) rectangle (6.08,-5.1);
-  \node[text=cink,font=\sm\bfseries] at (2.15,-5.315) {kept by the draft: 71\%};
+  \node[text=white,font=\sm\bfseries] at (2.15,-5.315) {kept by the draft: 71\%};
   \node[font=\sm] at (5.22,-5.315) {skipped};
   \node[anchor=west,inner sep=0pt] at (6.9,-4.1) {$c_b=\dfrac{\text{attention on the top-}b\%\text{ tokens}}{\text{attention on all cached tokens}}$};
   \node[anchor=west,inner sep=0pt,align=left] at (6.9,-5.1) {Measured at each full-model verification.\\High coverage should mean good drafts.};
   % ---- predictor
   \head{-6.1}{Acceptance predictor: a small 2-layer MLP}
   \node[inp,fill=cpale]  (h) at (2.25,-6.9)  {hidden state, projected to 256};
-  \node[inp,fill=cbright!30] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
+  \node[inp,fill=cbright!25] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
   \node[inp,fill=cpale]  (a) at (2.25,-8.22) {recent acceptance rate};
   \node[box,fill=cdeep,text=white,minimum width=1.75cm,minimum height=0.5cm,rotate=90,font=\sm\bfseries] at (5.35,-7.56) {259 inputs};
   \node[blue,minimum width=2.35cm,minimum height=1.75cm] (l1) at (7.3,-7.56) {\textbf{Layer 1}\\32 units\\ReLU};

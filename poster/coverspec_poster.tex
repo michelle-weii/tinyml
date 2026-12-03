@@ -20,22 +20,24 @@
 \graphicspath{{visuals/}}
 \usefonttheme{professionalfonts}
 
-% ---------------------------------------------------------------- colors: navy, bright light blue, MIT red with pink, and grays
-\definecolor{cblue}{HTML}{1B3F7A}
-\definecolor{cdeep}{HTML}{1B3F7A}
-\definecolor{cpale}{HTML}{E7F1FB}
-\definecolor{cback}{HTML}{ECEEEF}
-\definecolor{caccent}{HTML}{A31F34}
-\definecolor{ctint}{HTML}{FAEDEF}
-\definecolor{cred}{HTML}{A31F34}
+% ---------------------------------------------------------------- colors: blues, gold for accents, light grays; red only for slow results
+\definecolor{cblue}{HTML}{24408A}
+\definecolor{cdeep}{HTML}{24408A}
+\definecolor{cpale}{HTML}{E8EEF9}
+\definecolor{cback}{HTML}{ECEEF1}
+\definecolor{caccent}{HTML}{F0AB35}
+\definecolor{ctint}{HTML}{F3F4F6}
+\definecolor{cred}{HTML}{B3283C}
 \definecolor{cgray}{HTML}{8A8B8C}
 \definecolor{clight}{HTML}{E4E6E7}
 \definecolor{cskip}{HTML}{CBCFD2}
-\definecolor{cbright}{HTML}{62B4EC}
+\definecolor{cteal}{HTML}{1F9E89}
+\definecolor{crose}{HTML}{D65A6E}
+\definecolor{cbright}{HTML}{4A7BD0}
 \definecolor{cink}{HTML}{1B2530}
 
-\definecolor{mitred}{HTML}{A31F34}
-\definecolor{mitgray}{HTML}{8A8B8C}
+\definecolor{mitmain}{HTML}{FFFFFF}
+\definecolor{mitaccent}{HTML}{A9BCE6}
 
 \setbeamercolor{background canvas}{bg=cback}
 \setbeamercolor{normal text}{fg=cink}
@@ -68,21 +70,20 @@
   \leavevmode
   \begin{tikzpicture}[x=1cm,y=1cm]
     \useasboundingbox (0,0) rectangle (121.92,9.6);
-    \fill[white] (0,0.6) rectangle (121.92,9.6);
-    \fill[cdeep] (0,0.2) rectangle (121.92,0.6);
-    \fill[caccent] (0,0) rectangle (121.92,0.2);
-    \node[cdeep,align=center,font=\fontsize{72}{86}\selectfont\headfont] at (60.96,6.45)
+    \fill[cdeep] (0,0.35) rectangle (121.92,9.6);
+    \fill[caccent] (0,0) rectangle (121.92,0.35);
+    \node[white,align=center,font=\fontsize{72}{86}\selectfont\headfont] at (60.96,6.45)
       {CoverSpec: Coverage-Guided Adaptive Drafting\\for Sparse Self-Speculative Decoding};
-    \node[cink,font=\Large] at (60.96,2.05)
+    \node[white,font=\Large] at (60.96,2.05)
       {Anne Christiono \quad Sophia Guan \quad Michelle Wei \quad Rachel Wu \quad Maureen Zhang};
-    \begin{scope}[shift={(3.0,2.8)},x=0.046cm,y=0.046cm]% MIT mark, official red and gray
-      \fill[mitred] (0,0) rectangle (21,104);
-      \fill[mitred] (36,33) rectangle (57,104);
-      \fill[mitred] (72,0) rectangle (93,104);
-      \fill[mitred] (108,83) rectangle (129,104);
-      \fill[mitgray] (108,0) rectangle (129,70);
-      \fill[mitred] (144,0) rectangle (165,70);
-      \fill[mitred] (144,83) rectangle (201,104);
+    \begin{scope}[shift={(3.0,2.8)},x=0.046cm,y=0.046cm]% MIT mark, white
+      \fill[mitmain] (0,0) rectangle (21,104);
+      \fill[mitmain] (36,33) rectangle (57,104);
+      \fill[mitmain] (72,0) rectangle (93,104);
+      \fill[mitmain] (108,83) rectangle (129,104);
+      \fill[mitaccent] (108,0) rectangle (129,70);
+      \fill[mitmain] (144,0) rectangle (165,70);
+      \fill[mitmain] (144,83) rectangle (201,104);
     \end{scope}
   \end{tikzpicture}}
 
@@ -129,7 +130,7 @@ kept up to the first rejection, so the output distribution stays the same.\par\v
     \node[anchor=west] at (0,1.74) {Verify};
     \foreach \c in {0,...,5}{\cell{3.6+\c*1.1}{1.25}{cbright}}
     \foreach \c in {6,7}{\cell{3.6+\c*1.1}{1.25}{caccent}}\cell{3.6+8.8}{1.25}{cskip}
-    \foreach \c in {6,7}{\draw[white,line width=1.1mm,line cap=round,line join=round] ({3.82+\c*1.1},1.74) -- ({4.0+\c*1.1},1.5) -- ({4.36+\c*1.1},2.0);}
+    \foreach \c in {6,7}{\draw[cink,line width=1.1mm,line cap=round,line join=round] ({3.82+\c*1.1},1.74) -- ({4.0+\c*1.1},1.5) -- ({4.36+\c*1.1},2.0);}
     \draw[cink,line width=1.1mm,line cap=round] ({3.87+8.8},1.5) -- ++(0.44,0.48) ({3.87+8.8},1.98) -- ++(0.44,-0.48);
     \node[anchor=west,align=left] at (0,-0.35) {1 \textbf{full} read = several tokens};
   \end{scope}
@@ -187,16 +188,17 @@ same point on the A6000, and near 64K on the A100.}
 % ================================================================= COLUMN 3
 \begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
 \begin{card}{Results (continued)}
-\sub{One live run: CoverSpec waits, then drafts}
+\sub{Example live run: CoverSpec waits, then drafts}
 \fig{live_run}
 \capt{Figure 2}{A batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} draft length chosen at each step, where 0 means speculation is off.
 \textbf{Middle:} tokens produced per request at each step. \textbf{Bottom:} attention coverage at the chosen budget. CoverSpec keeps speculation off until the batch holds
 about 30K tokens, then drafts 4 tokens at a time, then 8.}
 \vspace{0.55cm}
-\sub{Batch size: going from 16 to 32 helps every method}
+\sub{Batch size: gains peak at 32, then fade as requests get shorter}
 \fig{batch_sizes}
-\capt{Figure 3}{Speedup over plain decoding on the A100 as the batch grows, average of math and code over 3 seeds. Batch 64 and 128 needed shorter
-outputs to fit in memory, so only 16 and 32 compare directly.}
+\capt{Figure 3}{Speedup over plain decoding at batch 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, average of math and code, 3 seeds). Drafting saves cache reads,
+which grow with context, but costs extra compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
+\textbf{64 and 128:} outputs had to be capped at 8K and 3K to fit in memory, so each request holds less context and saves less. At 128, drafting costs more than it saves.}
 \vspace{0.55cm}
 \sub{Why changing the cache budget adds little}
 \fig{kv_share}
@@ -207,12 +209,12 @@ different cache budget. Cache reads are a small part of each step (13--22\% at $
 \begin{card}{Conclusion and Future Work}
 {\small\setlength{\leftmargini}{1.2em}
 \begin{itemize}
-  \item \textbf{Long math and code outputs benefit most:} 1.4--1.6x on the A6000 once the batch holds over 128K tokens.
-  \item \textbf{Short chat outputs benefit from skipping speculation:} 1.01x with CoverSpec, 0.83x with a fixed ($k$, $b$) on the A6000.
+  \item \textbf{Long math and code outputs benefit most:} 1.4--1.6x above 128K batch context (A6000).
+  \item \textbf{Short chat outputs benefit from skipping speculation:} 1.01x, against 0.83x with a fixed ($k$, $b$) (A6000).
   \item \textbf{When to speculate matters more than fine-tuning $k$ and $b$.} A simple context rule does as well as CoverSpec, and
         coverage and adaptive $b$ add little.
   \item \textbf{Limitations:} less to gain on a faster GPU (A100: 1.00x on average) or a larger model (Qwen3-8B on A100: 0.93x).
-  \item \textbf{Future work:} longer contexts, where cache reads cost more, and a cheaper way to switch speculation off.
+  \item \textbf{Future work:} longer contexts, where cache reads cost more, and a cheaper off switch.
 \end{itemize}}
 \end{card}
 \vfill

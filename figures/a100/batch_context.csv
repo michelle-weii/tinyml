@@ -1,0 +1,5 @@
+batch,context_per_request,context_per_batch
+16,7404,79880
+32,7390,148228
+64,4191,186742
+128,1849,162965
