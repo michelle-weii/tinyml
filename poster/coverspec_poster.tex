@@ -101,15 +101,15 @@
 \begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
 \begin{card}{Motivation and Related Work}
 \begin{keybox}
-{\headfont\color{cdeep}\raggedright Can we accelerate long-context decoding by jointly adapting draft length and KV cache budget?\par}
+{\headfont\color{cdeep}\raggedright Can we speed up long-context decoding by jointly adapting the draft length and KV cache budget?\par}
 \end{keybox}
 \gap
 {\small\raggedright
-\textbf{\color{cblue}The bottleneck.} To write each token, a language model rereads its whole \textbf{KV cache} (its record of
-earlier tokens). In long outputs, memory bandwidth becomes the bottleneck.\par\vspace{0.45cm}
-\textbf{\color{cblue}Speculative decoding} drafts $k$ tokens cheaply, then checks them all in \textbf{one} pass of the full model. Drafts are
-kept up to the first rejection, so the output distribution stays the same.\par\vspace{0.45cm}
-\textbf{\color{cblue}Sparse attention} makes drafting cheap by reading only the $b\%$ most-attended cached tokens.\par}
+\textbf{\color{cblue}Background:} To generate each token, a language model reads its entire \textbf{KV cache} (its record of earlier tokens). For long outputs, decoding
+is limited by memory bandwidth.\par\vspace{0.45cm}
+\textbf{\color{cblue}Speculative decoding} drafts $k$ tokens cheaply and verifies them together in \textbf{one} pass of the full model. Tokens
+are accepted up to the first rejection, so the output distribution is unchanged.\par\vspace{0.45cm}
+\textbf{\color{cblue}Sparse attention} makes drafting cheap: the draft reads only the $b\%$ most-attended cached tokens.\par}
 \gap
 \begin{center}\footnotesize
 \begin{tikzpicture}[x=1.1cm,y=0.92cm,font=\small]
@@ -148,19 +148,19 @@ kept up to the first rejection, so the output distribution stays the same.\par\v
 \end{center}
 \vspace{0.3cm}
 \begin{infobox}\small\raggedright
-\textbf{\color{cblue}Draft length \textit{k}:} longer means more tokens per full read, but more waste if rejected.\par\vspace{0.3cm}
-\textbf{\color{cblue}Cache budget \textit{b}:} reading more of the cache makes drafts more accurate, but slower.
+\textbf{\color{cblue}Draft length \textit{k}:} a larger $k$ yields more tokens per full read, but more are wasted when a draft is rejected.\par\vspace{0.3cm}
+\textbf{\color{cblue}Cache budget \textit{b}:} a larger $b$ makes drafts more accurate, but each draft step reads more memory.
 \end{infobox}
 \gap
 {\small
 \begin{itemize}\setlength{\itemsep}{0.25cm}
-  \item \textbf{SparseSpec [1]} drafts with sparse attention (PillarAttn), but $k$ and $b$ stay fixed.
-  \item \textbf{Nightjar [2]} adapts $k$ to the request load and can turn speculation off.
-  \item \textbf{Twilight [3]} picks how many cached tokens to read by top-$p$ pruning.
+  \item \textbf{SparseSpec [1]} drafts with sparse attention (PillarAttn) using a fixed $k$ and $b$.
+  \item \textbf{Nightjar [2]} adapts $k$ to the request load and can disable speculation.
+  \item \textbf{Twilight [3]} chooses how many cached tokens to read using top-$p$ pruning.
 \end{itemize}
 \vspace{0.3cm}\raggedright
-We propose \textbf{CoverSpec}, a runtime policy that uses \textbf{attention coverage} to predict draft acceptance and jointly
-optimize \textbf{draft length} and \textbf{KV cache budget} for maximum throughput.\par}
+\textbf{\color{cblue}Our approach:} \textbf{CoverSpec} is a runtime policy that predicts draft acceptance from \textbf{attention coverage} and chooses the
+\textbf{draft length} and \textbf{KV cache budget} at every step to maximize throughput.\par}
 \end{card}
 \vfill
 \begin{card}{Predictor and Adaptive Policy}
@@ -175,52 +175,65 @@ optimize \textbf{draft length} and \textbf{KV cache budget} for maximum throughp
 \end{card}
 \vfill
 \begin{card}{Results}
-{\small\raggedright Speculation pays off most once requests are long. CoverSpec learns to keep it off until then.\par}
+{\small\raggedright \textbf{Main result:} Speculation pays off most once requests are long, and CoverSpec learns to leave it off until then.\par}
 \gap
 \fig{results_both}
-\capt{Table 1}{Speedup over plain decoding for each method on the A6000 (left) and A100 (right), using Qwen3-1.7B with 16 requests at a time and answers up
-to 16K tokens. Each number is the average of \textbf{3 seeds}. {\color{cred}\textbf{Red}} marks methods more than 10\% slower than plain decoding.
-$^*$Geometric mean of math, code and chat.}
+\capt{Table 1}{Speedup over plain decoding for each method on the A6000 (left) and A100 (right) for Qwen3-1.7B, batch size 16, at most 16K output tokens.
+Results are averaged over \textbf{3 seeds}. {\color{cred}\textbf{Red}} indicates more than 10\% slower than plain decoding.
+$^*$Geometric mean over math, code and chat.}
 \vspace{0.5cm}
 \fig{context_both}
-\capt{Figure 1}{\textbf{Lines:} speedup over plain decoding for CoverSpec and the best fixed ($k$, $b$) as the requests in the batch grow longer, over 3 seeds.
-Speculating slows decoding while requests are short and pays off once they are long. Chat answers never get long enough to gain much.
-\textbf{Bars:} \% of steps where CoverSpec speculates. Gray shading is where the hand-tuned rule speculates. CoverSpec learned to switch on at nearly the
-same point on the A6000, and near 64K on the A100.}
+\capt{Figure 1}{\textbf{Lines:} speedup over plain decoding for CoverSpec and the best fixed ($k$, $b$), by the total context held by the batch (3 seeds).
+Speculation slows decoding at short context and helps at long context. Chat outputs are too short to benefit much.
+\textbf{Bars:} percentage of steps in which CoverSpec speculates. Gray regions show where the hand-tuned rule speculates. CoverSpec learns a similar
+threshold on the A6000 and a higher one (about 64K) on the A100.}
 \end{card}
 \end{minipage}%
 \hfill
 % ================================================================= COLUMN 3
 \begin{minipage}[t][\colheight][s]{\colw}\vspace{0pt}\raggedright
 \begin{card}{Results (continued)}
-\sub{Example live run: CoverSpec waits, then drafts}
+\sub{Example live run: speculation starts once the context is long}
 \fig{live_run}
-\capt{Figure 2}{A batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} draft length chosen at each step, where 0 means speculation is off.
-\textbf{Middle:} tokens produced per request at each step. \textbf{Bottom:} attention coverage at the chosen budget. CoverSpec keeps speculation off until the batch holds
-about 30K tokens, then drafts 4, then 8.}
+\capt{Figure 2}{One batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} chosen draft length (0 means no speculation).
+\textbf{Middle:} tokens generated per request at each step. \textbf{Bottom:} attention coverage at the chosen budget. Speculation stays off until the batch
+holds about 30K tokens; CoverSpec then drafts 4 tokens per step, and later 8.}
 \vspace{0.8cm}
-\sub{Batch size: gains peak at 32, then fade as requests get shorter}
+\sub{Batch size: gains peak at 32 and shrink at larger batches}
 \fig{batch_sizes}
-\capt{Figure 3}{Speedup over plain decoding at batch 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, average of math and code, 3 seeds). Drafting saves cache reads,
-which grow with context, but costs extra compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
-\textbf{64 and 128:} outputs had to be capped at 8K and 3K to fit in memory, so each request saves less. At 128, drafting costs more than it saves.}
+\capt{Figure 3}{Speedup over plain decoding at batch sizes 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, mean of math and code, 3 seeds). Speculation saves
+cache reads, which grow with context, but adds compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
+\textbf{64 and 128:} outputs were capped at 8K and 3K tokens to fit in memory, so each request saves less. At 128, speculation costs more than it saves.
+Batch 16 values differ slightly from Table 1, which adjusts for differences in output length; this figure uses raw throughput.}
 \vspace{0.8cm}
 \sub{Cost model\strut}
 \fig{kv_share}
-\capt{Figure 4}{How much of a draft step's time goes to reading the KV cache as the requests grow longer, estimated from our fitted timing models. Each line is a
-different cache budget. Cache reads are a small part of each step (13--22\% at $b=10\%$ in our 1.7B runs), so changing the budget, or using coverage to choose it, saves little time.}
+\capt{Figure 4}{Fraction of a draft step's time spent reading the KV cache, by total context in the batch, from our fitted timing models. Each line is a
+cache budget. In our 1.7B runs this fraction is only 13--22\% at $b=10\%$, so tuning the budget, or using coverage to choose it, has little time to save.}
 \end{card}
 \vfill
 \begin{card}{Conclusion and Future Work}
 {\small\setlength{\leftmargini}{1.2em}
 \begin{itemize}\setlength{\itemsep}{0.25cm}
-  \item \textbf{Long math and code outputs benefit most:} 1.4--1.6x above 128K batch context (A6000).
-  \item \textbf{Short chat outputs benefit from skipping speculation:} 1.01x, vs.\ 0.83x with \mbox{fixed ($k$, $b$)} (A6000).
-  \item \textbf{When to speculate matters more than fine-tuning \textit{k} and \textit{b}.} A simple context rule does as well as CoverSpec, and
-        coverage and adaptive $b$ add little.
-  \item \textbf{Limitations:} less to gain on a faster GPU (A100: 1.00x on average) or a larger model (Qwen3-8B on A100: 0.93x).
-  \item \textbf{Future work:} longer contexts, where cache reads cost more, and a cheaper off switch.
+  \item \textbf{Finding 1:} Speculation pays off on long outputs. Math and code reach 1.4--1.6x once the batch holds more than 128K tokens (A6000).
+  \item \textbf{Finding 2:} On short chat outputs, the gain comes from not speculating. CoverSpec reaches 1.01x, compared with 0.83x for the
+        \mbox{best fixed ($k$, $b$)} (A6000).
+  \item \textbf{Finding 3:} Deciding when to speculate matters more than tuning $k$ and $b$. A simple context-length rule reaches 1.19x on the
+        A6000 and 1.07x on the A100, compared with 1.16x and 1.00x for CoverSpec. Removing coverage or fixing $b$ at 10\% moves CoverSpec's
+        average by at most 3\% on either GPU, which is smaller than the variation between seeds.
 \end{itemize}}
+\vspace{0.4cm}
+{\footnotesize\raggedright
+\textbf{\color{cblue}Limitations.} Our full comparison covers one model (Qwen3-1.7B) at batch size 16, the largest batch whose 16K-token outputs fit
+on the A6000. On the faster A100 there is less to gain (1.00x on average), and earlier runs with Qwen3-8B on the A100 reached only 0.93x. Speedups
+for the same method differ by 10--20\% between seeds, so gaps of a few percent are not meaningful with 3 seeds. On the A6000, 35--60\% of math,
+code and AIME outputs hit the 16K cap, and the larger-batch runs needed shorter caps (8K and 3K), so batch size and output length change together
+in Figure 3. Finally, a step with speculation off still runs about 9\% slower than plain decoding, which eats into the gains on short outputs.\par
+\vspace{0.3cm}
+\textbf{\color{cblue}Future work.} Coverage and an adaptive budget should matter once cache reads dominate a draft step. For Qwen3-1.7B at
+$b = 10\%$ this happens at roughly 460K tokens of total context, beyond what our batch-16 runs reach, so we plan to test longer outputs and
+larger batches on GPUs with more memory. We would also like to make the speculation-off path as cheap as plain
+decoding, allow $k$ to differ per request under continuous batching, and run the full comparison on larger models.\par}
 \end{card}
 \vfill
 \begin{card}{References}
@@ -230,7 +243,8 @@ Baris Kasikci, Song Han, and Ion Stoica. Accelerating large-scale reasoning mode
 [2] Rui Li, Zhaoning Zhang, Libo Zhang, Huaimin Wang, Xiang Fu, and Zhiquan Lai. Nightjar: Dynamic adaptive speculative decoding for large language
 models serving, 2026. arxiv.org/abs/2512.22420\par
 [3] Chaofan Lin, Jiaming Tang, Shuo Yang, Hanshuo Wang, Tian Tang, Boyu Tian, Ion Stoica, Song Han, and Mingyu Gao. Twilight: Adaptive attention
-sparsity with hierarchical top-$p$ pruning, 2025. arxiv.org/abs/2502.02770\par}
+sparsity with hierarchical top-$p$ pruning, 2025. arxiv.org/abs/2502.02770\par\vspace{0.2cm}
+\textbf{Code:} github.com/michelle-weii/tinyml\par}
 \end{card}
 \end{minipage}
 \end{frame}
