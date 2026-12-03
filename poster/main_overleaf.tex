@@ -183,16 +183,16 @@ are accepted up to the first rejection, so the output distribution is unchanged.
 {\small\raggedright \textbf{Main result:} Speculation pays off most once requests are long, and CoverSpec learns to leave it off until then.\par}
 \gap
 \fig{table1_speedup_by_method}
-\capt{Table 1}{Speedup over plain decoding for each method on the A6000 (left) and A100 (right) for Qwen3-1.7B, batch size 16, at most 16K output tokens.
-Results are averaged over \textbf{3 seeds}. {\color{cred}\textbf{Red}} indicates more than 10\% slower than plain decoding.
-$^*$Geometric mean over math, code and chat. All runs are live on the GPU with every overhead included, speedups are adjusted for
-output length (plain decoding's time for the same tokens divided by the run's time), and baselines were tuned on dev prompts.}
+\capt{Table 1}{Speedup over plain decoding for each method on the A6000 (left) and A100 (right): Qwen3-1.7B, batch size 16, outputs
+up to 16K tokens, mean of \textbf{3 seeds}. All runs are live on the GPU with every overhead included, speedups are adjusted for output length (plain decoding's
+time for the same tokens divided by the run's time), and baselines were tuned on dev prompts. {\color{cred}\textbf{Red}}: more than 10\% slower
+than plain decoding. $^*$Geometric mean of math, code and chat.}
 \vspace{0.5cm}
 \figs{0.95}{fig1_speedup_vs_context}
-\capt{Figure 1}{\textbf{Lines:} speedup over plain decoding for CoverSpec and the best fixed ($k$, $b$), by the total context held by the batch (3 seeds).
-Speculation slows decoding at short context and helps at long context. Chat outputs are too short to benefit much.
-\textbf{Bars:} percentage of steps in which CoverSpec speculates. Gray regions show where the hand-tuned rule speculates. CoverSpec learns a similar
-threshold on the A6000 and a higher one (about 64K) on the A100.}
+\capt{Figure 1}{\textbf{Lines:} speedup over plain decoding for CoverSpec and the best fixed ($k$, $b$), by total context in the batch (3 seeds).
+Speculation slows decoding at short context and helps at long context; chat outputs are too short to benefit much. \textbf{Bars:} share of steps in which
+CoverSpec speculates. Gray marks where the hand-tuned rule speculates. CoverSpec learns a similar threshold on the A6000 and a higher one (about 64K)
+on the A100.}
 \end{card}
 \end{minipage}%
 \hfill
@@ -201,44 +201,42 @@ threshold on the A6000 and a higher one (about 64K) on the A100.}
 \begin{card}{Results (continued)}
 \sub{Example live run: speculation starts once the context is long}
 \figs{0.76}{fig2_live_run}
-\capt{Figure 2}{One batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} chosen draft length (0 means no speculation).
-\textbf{Middle:} tokens generated per request at each step. \textbf{Bottom:} attention coverage at the chosen budget. Speculation stays off until the batch
-holds about 30K tokens; CoverSpec then drafts 4 tokens per step, and later 8.}
+\capt{Figure 2}{One batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} draft length (0 means no speculation).
+\textbf{Middle:} tokens per request at each step. \textbf{Bottom:} coverage at the chosen budget. Speculation stays off until the batch holds about 30K
+tokens, then CoverSpec drafts 4 tokens per step and later 8.}
 \vspace{0.5cm}
 \sub{Batch size: gains peak at 32 and shrink at larger batches}
 \figs{0.76}{fig3_batch_sizes}
-\capt{Figure 3}{Speedup over plain decoding at batch sizes 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, mean of math and code, 3 seeds). Speculation saves
-cache reads, which grow with context, but adds compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
-\textbf{64 and 128:} outputs were capped at 8K and 3K tokens to fit in memory, so each request saves less. At 128, speculation costs more than it saves.
-Speedups are adjusted for output length, as in Table 1.}
+\capt{Figure 3}{Speedup over plain decoding at batch sizes 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, mean of math and code, 3 seeds,
+adjusted as in Table 1). From 16 to 32 the batch holds twice the context, so speculation saves more. At 64 and 128, outputs were capped at 8K and
+3K tokens to fit in memory, so each request saves less, and at 128 the extra compute of speculating outweighs the savings.}
 \vspace{0.5cm}
 \sub{Cost model\strut}
 \figs{0.76}{fig4_cache_read_share}
-\capt{Figure 4}{Fraction of a draft step's time spent reading the KV cache, by total context in the batch, from our fitted timing models. Each line is a
-cache budget. In our 1.7B runs this fraction is only 13--22\% at $b=10\%$, so tuning the budget, or using coverage to choose it, has little time to save.}
+\capt{Figure 4}{Fraction of a draft step's time spent reading the KV cache, by total context in the batch, from our fitted timing models; each line
+is a cache budget. In our 1.7B runs this is only 13--22\% at $b=10\%$, so tuning the budget, or using coverage to choose it, has little time to save.}
 \end{card}
 \vfill
 \begin{card}{Conclusion and Future Work}
 {\small\setlength{\leftmargini}{1.2em}
 \begin{itemize}\setlength{\itemsep}{0.25cm}
   \item \textbf{Finding 1:} Speculation pays off on long outputs. Math and code reach 1.4--1.6x once the batch holds more than 128K tokens (A6000).
-  \item \textbf{Finding 2:} On short chat outputs, the gain comes from not speculating. CoverSpec reaches 1.01x, compared with 0.83x for the
+  \item \textbf{Finding 2:} On short chat outputs, the gain comes from not speculating. CoverSpec reaches 1.01x, versus 0.83x for the
         \mbox{best fixed ($k$, $b$)} (A6000).
-  \item \textbf{Finding 3:} Deciding when to speculate matters more than tuning $k$ and $b$. A simple context-length rule reaches 1.19x on the
-        A6000 and 1.07x on the A100, compared with 1.16x and 1.00x for CoverSpec, but its threshold has to be tuned for each workload and GPU
-        (from 16K to 64K tokens, and never for chat on the A100). Removing coverage or fixing $b$ at 10\% changes CoverSpec's average by at most 3\%.
-        Per-step acceptance is hard to predict (96--98\% of its variance is within a request, and consecutive steps are nearly uncorrelated),
-        so a learned predictor has little to gain over a rule.
+  \item \textbf{Finding 3:} Deciding when to speculate matters more than tuning $k$ and $b$. A simple context-length rule matches CoverSpec
+        (1.19x vs.\ 1.16x on the A6000, 1.07x vs.\ 1.00x on the A100) but needs a threshold tuned for each workload and GPU (16K--64K tokens,
+        or never for chat on the A100). Removing coverage or fixing $b$ at 10\% changes CoverSpec's average by at most 3\%, and per-step acceptance is hard
+        to predict (96--98\% of its variance is within a request), so a learned predictor gains little over a rule.
 \end{itemize}}
 \vspace{0.4cm}
 {\footnotesize\raggedright
-\textbf{\color{cblue}Limitations.} Our full comparison covers a single model, Qwen3-1.7B, at batch size 16, and the gains shrink on the
-faster A100 (1.00x) and on the larger Qwen3-8B (0.93x). Speedups vary by 10--20\% between seeds, so the small gaps between CoverSpec, its variants
-and the simple rule (3\% or less) are within noise, although the larger effects hold across all seeds.\par
+\textbf{\color{cblue}Limitations.} Our full comparison covers one model, Qwen3-1.7B, at batch size 16. Gains shrink on the faster A100
+(1.00x) and on the larger Qwen3-8B (0.93x). Speedups vary by 10--20\% between seeds, so gaps of 3\% or less between CoverSpec, its variants and the
+simple rule are within noise; the larger effects hold across all seeds.\par
 \vspace{0.3cm}
-\textbf{\color{cblue}Future work.} Coverage and an adaptive budget should matter beyond about 460K tokens of batch context, where cache reads
-dominate each draft step, so we plan to test larger batches and longer outputs. We also want to cut the overhead of steps with speculation off,
-which currently run about 9\% slower than plain decoding.\par}
+\textbf{\color{cblue}Future work.} Coverage and an adaptive budget should matter past about 460K tokens of batch context, where cache reads dominate
+each draft step, so we plan to test larger batches and longer outputs. We also want to cut the overhead of steps with speculation off, which now run
+about 9\% slower than plain decoding.\par}
 \end{card}
 \vfill
 \begin{card}{References}
