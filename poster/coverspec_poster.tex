@@ -7,14 +7,18 @@
 %   colors ....................... the \definecolor lines
 \documentclass[final]{beamer}
 \usepackage[size=custom,width=121.92,height=91.44,scale=1.2]{beamerposter}
-% Source Sans Pro with LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
+% Source Sans Pro Light (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
 \usepackage{amsmath}
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
-\setsansfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setmainfont{SourceSansPro-Light.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setsansfont{SourceSansPro-Light.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
 \newfontfamily\headfont{SourceSansPro-Bold.otf}[Scale=1.05]
 \setmathfont{latinmodern-math.otf}
+% letters, digits and punctuation inside math use the same light font as the text; only symbols and Greek stay Latin Modern
+\setmathfont{SourceSansPro-Light.otf}[Scale=1.05,range={\mathup/{num,latin,Latin},"0025,"002B,"003D,"0028,"0029,"005B,"005D,"002C,"002E}]
+\setmathfont{SourceSansPro-LightIt.otf}[Scale=1.05,range=\mathit/{latin,Latin}]
+\setmathfont{latinmodern-math.otf}[range="2211]
 \usepackage{tikz}
 \usepackage[most]{tcolorbox}
 \graphicspath{{visuals/}}
@@ -99,11 +103,11 @@
 \end{keybox}
 \gap
 {\small\raggedright
-\textbf{\color{cblue}The bottleneck.} To write each token, a language model rereads its whole \textbf{KV cache} (what it stored about
-earlier tokens). In long reasoning outputs, these repeated reads make GPU memory bandwidth the bottleneck.\par\vspace{0.3cm}
+\textbf{\color{cblue}The bottleneck.} To write each token, a language model rereads its whole \textbf{KV cache} (its record of
+earlier tokens). In long outputs, memory bandwidth becomes the bottleneck.\par\vspace{0.45cm}
 \textbf{\color{cblue}Speculative decoding} drafts $k$ tokens cheaply, then checks them all in \textbf{one} pass of the full model. Drafts are
-kept up to the first rejection, so the output distribution stays the same.\par\vspace{0.3cm}
-\textbf{\color{cblue}Sparse attention} makes drafting cheap: the same model drafts while reading only the $b\%$ of cached tokens that get the most attention.\par}
+kept up to the first rejection, so the output distribution stays the same.\par\vspace{0.45cm}
+\textbf{\color{cblue}Sparse attention} makes drafting cheap by reading only the $b\%$ most-attended cached tokens.\par}
 \gap
 \begin{center}\footnotesize
 \begin{tikzpicture}[x=1.1cm,y=0.92cm,font=\small]
@@ -142,16 +146,15 @@ kept up to the first rejection, so the output distribution stays the same.\par\v
 \end{center}
 \vspace{0.3cm}
 \begin{infobox}\small\raggedright
-\textbf{\color{cblue}Draft length $k$:} longer drafts give more tokens per full read, but everything after a rejection is wasted.\par\vspace{0.2cm}
-\textbf{\color{cblue}Cache budget $b$:} reading more of the cache makes drafts more accurate, but slower.
+\textbf{\color{cblue}Draft length \textit{k}:} longer means more tokens per full read, but more waste if rejected.\par\vspace{0.3cm}
+\textbf{\color{cblue}Cache budget \textit{b}:} reading more of the cache makes drafts more accurate, but slower.
 \end{infobox}
 \gap
 {\small
-\begin{itemize}
-  \item \textbf{SparseSpec [1]} drafts with sparse attention and verifies with full attention. PillarAttn updates which cached tokens
-        the draft reads, but $k$ and $b$ stay fixed.
-  \item \textbf{Nightjar [2]} adapts $k$ to the real-time request load and can disable speculation when it would slow decoding.
-  \item \textbf{Twilight [3]} uses top-$p$ pruning on attention scores to choose how many cached tokens it reads.
+\begin{itemize}\setlength{\itemsep}{0.25cm}
+  \item \textbf{SparseSpec [1]} drafts with sparse attention (PillarAttn), but $k$ and $b$ stay fixed.
+  \item \textbf{Nightjar [2]} adapts $k$ to the request load and can turn speculation off.
+  \item \textbf{Twilight [3]} picks how many cached tokens to read by top-$p$ pruning.
 \end{itemize}
 \vspace{0.3cm}\raggedright
 We propose \textbf{CoverSpec}, a runtime policy that uses \textbf{attention coverage} to predict draft acceptance and jointly
@@ -180,7 +183,7 @@ $^*$Geometric mean of math, code and chat.}
 \fig{context_both}
 \capt{Figure 1}{\textbf{Lines:} speedup over plain decoding for CoverSpec and the best fixed ($k$, $b$) as the requests in the batch grow longer, over 3 seeds.
 Speculating slows decoding while requests are short and pays off once they are long. Chat answers never get long enough to gain much.
-\textbf{Bars:} \% of steps where CoverSpec speculates. Gray shading is where the hand-tuned rule speculates. CoverSpec learned to switch on at almost the
+\textbf{Bars:} \% of steps where CoverSpec speculates. Gray shading is where the hand-tuned rule speculates. CoverSpec learned to switch on at nearly the
 same point on the A6000, and near 64K on the A100.}
 \end{card}
 \end{minipage}%
@@ -192,15 +195,15 @@ same point on the A6000, and near 64K on the A100.}
 \fig{live_run}
 \capt{Figure 2}{A batch of 16 math requests decoded live by CoverSpec on the A6000. \textbf{Top:} draft length chosen at each step, where 0 means speculation is off.
 \textbf{Middle:} tokens produced per request at each step. \textbf{Bottom:} attention coverage at the chosen budget. CoverSpec keeps speculation off until the batch holds
-about 30K tokens, then drafts 4 tokens at a time, then 8.}
-\vspace{0.55cm}
+about 30K tokens, then drafts 4, then 8.}
+\vspace{0.8cm}
 \sub{Batch size: gains peak at 32, then fade as requests get shorter}
 \fig{batch_sizes}
 \capt{Figure 3}{Speedup over plain decoding at batch 16, 32, 64 and 128 on the A100 (Qwen3-1.7B, average of math and code, 3 seeds). Drafting saves cache reads,
 which grow with context, but costs extra compute for every request. \textbf{16 to 32:} requests are equally long and the batch holds twice the context, so there is more to save.
-\textbf{64 and 128:} outputs had to be capped at 8K and 3K to fit in memory, so each request holds less context and saves less. At 128, drafting costs more than it saves.}
-\vspace{0.55cm}
-\sub{Why changing the cache budget adds little}
+\textbf{64 and 128:} outputs had to be capped at 8K and 3K to fit in memory, so each request saves less. At 128, drafting costs more than it saves.}
+\vspace{0.8cm}
+\sub{Cost model\strut}
 \fig{kv_share}
 \capt{Figure 4}{How much of a draft step's time goes to reading the KV cache as the requests grow longer, estimated from our fitted timing models. Each line is a
 different cache budget. Cache reads are a small part of each step (13--22\% at $b=10\%$ in our 1.7B runs), so changing the budget, or using coverage to choose it, saves little time.}
@@ -208,10 +211,10 @@ different cache budget. Cache reads are a small part of each step (13--22\% at $
 \vfill
 \begin{card}{Conclusion and Future Work}
 {\small\setlength{\leftmargini}{1.2em}
-\begin{itemize}
+\begin{itemize}\setlength{\itemsep}{0.25cm}
   \item \textbf{Long math and code outputs benefit most:} 1.4--1.6x above 128K batch context (A6000).
-  \item \textbf{Short chat outputs benefit from skipping speculation:} 1.01x, against 0.83x with a fixed ($k$, $b$) (A6000).
-  \item \textbf{When to speculate matters more than fine-tuning $k$ and $b$.} A simple context rule does as well as CoverSpec, and
+  \item \textbf{Short chat outputs benefit from skipping speculation:} 1.01x, vs.\ 0.83x with \mbox{fixed ($k$, $b$)} (A6000).
+  \item \textbf{When to speculate matters more than fine-tuning \textit{k} and \textit{b}.} A simple context rule does as well as CoverSpec, and
         coverage and adaptive $b$ add little.
   \item \textbf{Limitations:} less to gain on a faster GPU (A100: 1.00x on average) or a larger model (Qwen3-8B on A100: 0.93x).
   \item \textbf{Future work:} longer contexts, where cache reads cost more, and a cheaper off switch.

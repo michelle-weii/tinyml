@@ -1,13 +1,17 @@
 % Predictor & Adaptive Policy panel: data, coverage, loop. Compiles with XeLaTeX or Tectonic; PNG: ../make_pngs.sh
 \documentclass[border=3pt]{standalone}
-% Source Sans Pro with LaTeX math (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
+% Source Sans Pro Light (XeLaTeX or Tectonic; on Overleaf: Menu > Compiler > XeLaTeX)
 \usepackage{amsmath}
 \usepackage{fontspec}
 \usepackage{unicode-math}
-\setmainfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
-\setsansfont{SourceSansPro-Regular.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-RegularIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setmainfont{SourceSansPro-Light.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
+\setsansfont{SourceSansPro-Light.otf}[Scale=1.05,BoldFont=SourceSansPro-Bold.otf,ItalicFont=SourceSansPro-LightIt.otf,BoldItalicFont=SourceSansPro-BoldIt.otf]
 \newfontfamily\headfont{SourceSansPro-Bold.otf}[Scale=1.05]
 \setmathfont{latinmodern-math.otf}
+% letters, digits and punctuation inside math use the same light font as the text; only symbols and Greek stay Latin Modern
+\setmathfont{SourceSansPro-Light.otf}[Scale=1.05,range={\mathup/{num,latin,Latin},"0025,"002B,"003D,"0028,"0029,"005B,"005D,"002C,"002E}]
+\setmathfont{SourceSansPro-LightIt.otf}[Scale=1.05,range=\mathit/{latin,Latin}]
+\setmathfont{latinmodern-math.otf}[range="2211]
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta}
 \definecolor{cblue}{HTML}{24408A}
@@ -23,8 +27,9 @@
 \definecolor{crose}{HTML}{D65A6E}
 \definecolor{cbright}{HTML}{4A7BD0}
 \definecolor{cink}{HTML}{1B2530}
-\definecolor{cmute}{HTML}{56636F}
+\definecolor{cmute}{HTML}{36414C}
 \newcommand{\sm}{\fontsize{8}{9.6}\selectfont}
+\newcommand{\xs}{\fontsize{7.5}{9}\selectfont}
 \newcommand{\head}[2]{\node[anchor=west,inner sep=0pt,text=cblue,font=\fontsize{11}{13}\selectfont\headfont] at (0,{#1}) {#2};
   \draw[cblue,line width=0.4mm] (0,{#1-0.3}) -- (14.2,{#1-0.3});}
 % one attention bar: index, height, color
@@ -40,14 +45,15 @@
   thin flow/.style={-{Stealth[length=2mm,width=2mm]},cdeep,line width=0.4mm}]
   % ---- data
   \head{0}{Data we collected}
-  \node[blue,minimum width=3.8cm,minimum height=1.82cm] at (1.9,-1.5) {\textbf{We ran SparseSpec}\\with fixed ($k$, $b$) and\\logged every cycle};
-  \fill[cpale,rounded corners=1.5mm] (4.6,-1.45) rectangle (14.2,-0.5);
-  \fill[ctint,rounded corners=1.5mm] (4.6,-2.5) rectangle (14.2,-1.55);
-  \node[anchor=west,inner sep=0pt,align=left] at (4.85,-0.975) {\textbf{Was each draft token accepted?}\\[-1pt]{\sm\color{cmute}3.8M cycles: 350 prompts, 9 settings each}};
-  \node[anchor=west,inner sep=0pt,align=left] at (4.85,-2.025) {\textbf{How long did each cycle take?}\\[-1pt]{\sm\color{cmute}timed separately on each GPU type}};
-  \node[tag,fill=cblue,text=white] at (12.2,-0.975) {trains the predictor};
-  \node[tag,fill=caccent,text=cink] at (12.2,-2.025) {fits the latency model $T$};
-  \draw[flow] (3.8,-0.975) -- (4.6,-0.975); \draw[flow] (3.8,-2.025) -- (4.6,-2.025);
+  \node[blue,minimum width=3.8cm,minimum height=1.96cm] at (1.9,-1.575) {\textbf{We ran SparseSpec}\\with fixed ($k$, $b$) and\\logged every cycle};
+  \fill[cpale,rounded corners=1.5mm] (4.6,-1.5) rectangle (14.2,-0.5);
+  \fill[ctint,rounded corners=1.5mm] (4.6,-2.65) rectangle (14.2,-1.65);
+  \node[anchor=west,inner sep=0pt,align=left] at (4.85,-1.0) {\textbf{Was each draft token accepted?}\\[-1pt]{\sm\color{cmute}3.8M cycles: 350 prompts, 9 settings each}};
+  \node[anchor=west,inner sep=0pt,align=left] at (4.85,-2.15) {\textbf{How long did each cycle take?}\\[-1pt]{\sm\color{cmute}timed separately on each GPU type}};
+  \node[tag,fill=cblue,text=white] at (12.2,-1.0) {trains the predictor};
+  \node[tag,fill=caccent,text=cink] at (12.2,-2.15) {fits the latency model \textit{T}};
+  \draw[flow] (3.8,-1.0) -- (4.6,-1.0); \draw[flow] (3.8,-2.15) -- (4.6,-2.15);
+  \begin{scope}[shift={(0,-0.2)}]
   % ---- coverage (bar heights are attention shares x 3.4: 0.36 + 0.35 = 71% kept)
   \head{-3.05}{Coverage: how much attention the draft keeps}
   \attn{0}{1.224}{cbright} \attn{1}{0.17}{cskip} \attn{2}{0.136}{cskip} \attn{3}{0.204}{cskip}
@@ -57,29 +63,53 @@
   \fill[cskip,rounded corners=0.4mm] (4.36,-5.53) rectangle (6.08,-5.1);
   \node[text=white,font=\sm\bfseries] at (2.15,-5.315) {kept by the draft: 71\%};
   \node[font=\sm] at (5.22,-5.315) {skipped};
-  \node[anchor=west,inner sep=0pt] at (6.9,-4.1) {$c_b=\dfrac{\text{attention on the top-}b\%\text{ tokens}}{\text{attention on all cached tokens}}$};
-  \node[anchor=west,inner sep=0pt,align=left] at (6.9,-5.1) {Measured at each full-model verification.\\High coverage should mean good drafts.};
-  % ---- predictor
+  \node[anchor=west,inner sep=0pt] at (6.9,-3.98) {$c_b=\dfrac{\text{attention on the top-}b\%\text{ tokens}}{\text{attention on all cached tokens}}$};
+  \node[anchor=west,inner sep=0pt,align=left] at (6.9,-5.15) {Measured at each full-model verification.\\High coverage should mean good drafts.};
+  % ---- predictor: inputs (left) are concatenated into one 259-number vector, then a 2-layer MLP. Matches predictor/model.py
   \head{-6.1}{Acceptance predictor: a small 2-layer MLP}
-  \node[inp,fill=cpale]  (h) at (2.25,-6.9)  {hidden state, projected to 256};
-  \node[inp,fill=cbright!25] (c) at (2.25,-7.56) {budget $b$ and its coverage $c_b$};
-  \node[inp,fill=cpale]  (a) at (2.25,-8.22) {recent acceptance rate};
-  \node[box,fill=cdeep,text=white,minimum width=1.75cm,minimum height=0.5cm,rotate=90,font=\sm\bfseries] at (5.35,-7.56) {259 inputs};
-  \node[blue,minimum width=2.35cm,minimum height=1.75cm] (l1) at (7.3,-7.56) {\textbf{Layer 1}\\32 units\\ReLU};
-  \node[blue,minimum width=2.35cm,minimum height=1.75cm] (l2) at (10.1,-7.56) {\textbf{Layer 2}\\16 outputs\\sigmoid};
-  \node[gold,minimum width=2.45cm,minimum height=1.75cm] (o) at (12.97,-7.56) {\textbf{\textit{P}(accept)}\\$\hat\alpha_{b,1},\dots,\hat\alpha_{b,16}$\\{\sm one per position}};
-  \foreach \y in {-6.9,-7.56,-8.22} \draw[thin flow] (4.5,\y) -- (5.1,\y);
-  \draw[thin flow] (5.6,-7.56) -- (l1); \draw[thin flow] (l1) -- (l2); \draw[thin flow] (l2) -- (o);
-  \node[anchor=west,inner sep=0pt,text=cmute,font=\sm] at (0,-8.8) {Runs once per budget ($b=2,\,5,\,10\%$). One predictor per language model, which stays frozen.};
+  \begin{scope}[shift={(0,-0.2)}]
+  % last-layer hidden state of the frozen language model -> projected to 256
+  \fill[cpale,rounded corners=1.5mm] (0,-8.4) rectangle (2.45,-6.6);
+  \node[font=\sm\bfseries] at (1.225,-6.84) {Language model};
+  \foreach \y/\c/\t/\l in {-7.22/cskip/cink/first layer,-7.64/cskip/cink/$\cdots$,-8.06/cbright/white/\textbf{last layer}}
+    \node[rectangle,rounded corners=0.6mm,fill=\c,text=\t,minimum width=2.1cm,minimum height=0.33cm,inner sep=0pt,font=\xs] at (1.225,\y) {\l};
+  \node[box,fill=cbright!25,minimum width=1.75cm,minimum height=1.0cm,font=\fontsize{9}{10.5}\selectfont] (h) at (3.75,-7.7) {\textbf{hidden}\\\textbf{state}};
+  \node[box,fill=cbright!25,minimum width=1.3cm,minimum height=1.0cm,font=\fontsize{9}{10.5}\selectfont] (p) at (5.7,-7.7) {project\\to 256};
+  \node[text=cmute,font=\xs] at (4.6,-6.84) {from a recent full-model pass};
+  \draw[thin flow] (2.275,-8.06) -- (2.6,-8.06) -- (2.6,-7.7) -- (h);
+  \draw[thin flow] (h) -- (p);
+  % the three single-number inputs
+  \foreach \y/\c/\l/\d in {-8.85/caccent!30/coverage \textit{c}\textsubscript{\textit{b}}/attention kept at budget $b$,
+      -9.5/cdeep!18/budget \textit{b}/{2, 5 or 10\% of the cache},-10.15/cskip!60/recent acceptance/of this request's drafts}{
+    \fill[\c,rounded corners=1.2mm] (0,{\y-0.27}) rectangle (6.35,{\y+0.27});
+    \node[anchor=west,inner sep=0pt,font=\fontsize{9}{11}\selectfont\bfseries] at (0.2,\y) {\l};
+    \node[anchor=east,inner sep=0pt,text=cmute,font=\xs] at (6.2,\y) {\d};}
+  % concatenated vector: one colored segment per input
+  \node[anchor=west,inner sep=0pt,text=cdeep,font=\fontsize{9.5}{11}\selectfont] at (6.93,-6.66) {\textbf{concat} into one vector of \textbf{259} inputs};
+  \foreach \a/\b/\c/\t/\n in {-6.95/-8.52/cbright/white/256,-8.52/-9.175/caccent/cink/1,-9.175/-9.825/cdeep/white/1,-9.825/-10.42/cgray/white/1}{
+    \filldraw[fill=\c,draw=white,line width=0.3mm] (6.93,\a) rectangle (7.57,\b);
+    \node[text=\t,font=\sm\bfseries] at (7.25,{(\a+\b)/2}) {\n};}
+  \draw[cink,line width=0.4mm] (6.93,-6.95) rectangle (7.57,-10.42);
+  \foreach \x/\y in {6.35/-7.7,6.35/-8.85,6.35/-9.5,6.35/-10.15} \draw[thin flow] (\x,\y) -- (6.91,\y);
+  % MLP
+  \node[blue,minimum width=1.7cm,minimum height=1.75cm] (l1) at (8.95,-8.45) {\textbf{Layer 1}\\32 units\\ReLU};
+  \node[blue,minimum width=1.7cm,minimum height=1.75cm] (l2) at (11.0,-8.45) {\textbf{Layer 2}\\16 units\\sigmoid};
+  \node[gold,minimum width=1.95cm,minimum height=1.75cm,inner sep=0.4mm] (o) at (13.2,-8.45) {\textbf{\textit{P}(accept)}\\$\hat\alpha_{b,1..16}$\\{\sm per position}};
+  \draw[thin flow] (7.59,-8.45) -- (l1); \draw[thin flow] (l1) -- (l2); \draw[thin flow] (l2) -- (o);
+  \node[anchor=north west,inner sep=0pt,align=left,text=cmute,font=\sm] at (8.1,-9.7) {Runs once per budget ($b=2,\,5,\,10\%$).\\The language model stays frozen.};
+  \end{scope}
+  \begin{scope}[shift={(0,-1.75)}]
   % ---- loop
   \head{-9.5}{Every cycle: predict, score, choose}
-  \node[blue,minimum width=3.6cm,minimum height=1.7cm] (in)  at (1.8,-10.95)  {\textbf{Request state}\\hidden state, $c_b$,\\recent acceptance};
-  \node[blue,minimum width=3.8cm,minimum height=1.7cm] (pre) at (6.2,-10.95)  {\textbf{Predict}\\$\hat\alpha_{b,j}$ for each budget\\and draft position};
-  \node[gold,minimum width=5.3cm,minimum height=1.7cm] (sco) at (11.53,-10.95) {\textbf{Score: expected tokens}\\[1pt]$\displaystyle\mathbb{E}[N(k,b)]=1+\sum_{j=1}^{k}\prod_{i=1}^{j}\hat\alpha_{b,i}$};
-  \node[gold,minimum width=5.3cm,minimum height=2.35cm] (cho) at (11.53,-13.75) {\textbf{Choose: most tokens per ms}\\[2pt]$\displaystyle(k^*,b^*)=\operatorname*{arg\,max}_{k,\,b}\;\frac{\mathbb{E}[N(k,b)]}{T(k,b)}$\\[3pt]$k\in\{0,4,8\}$,\;\;$b\in\{2,5,10\%\}$\\{\sm $k=0$ turns speculation \textbf{off}}};
-  \node[blue,minimum width=3.8cm,minimum height=2.35cm] (dra) at (6.2,-13.75)  {\textbf{Draft}\\$k$ tokens with sparse\\attention, reading only\\$b\%$ of the cache};
-  \node[blue,minimum width=3.6cm,minimum height=2.35cm] (ver) at (1.8,-13.75)  {\textbf{Full-model}\\\textbf{verification}\\one full read\\checks all $k$ tokens};
+  \node[blue,minimum width=3.6cm,minimum height=1.85cm] (in)  at (1.8,-11.03)  {\textbf{Request state}\\hidden state, $c_b$,\\recent acceptance};
+  \node[blue,minimum width=3.8cm,minimum height=1.85cm] (pre) at (6.2,-11.03)  {\textbf{Predict}\\$\hat\alpha_{b,j}$ for each budget\\and draft position};
+  \node[gold,minimum width=5.3cm,minimum height=1.85cm] (sco) at (11.53,-11.03) {\textbf{Score: expected tokens}\\[1pt]$\displaystyle\mathbb{E}[N(k,b)]=1+\sum_{j=1}^{k}\prod_{i=1}^{j}\hat\alpha_{b,i}$};
+  \node[gold,minimum width=5.3cm,minimum height=2.5cm] (cho) at (11.53,-13.98) {\textbf{Choose: most tokens per ms}\\[2pt]$\displaystyle(k^*,b^*)=\operatorname*{arg\,max}_{k,\,b}\;\frac{\mathbb{E}[N(k,b)]}{T(k,b)}$\\[3pt]$k\in\{0,4,8\}$,\;\;$b\in\{2,5,10\%\}$\\{\sm $k=0$ turns speculation \textbf{off}}};
+  \node[blue,minimum width=3.8cm,minimum height=2.5cm] (dra) at (6.2,-13.98)  {\textbf{Draft}\\$k$ tokens with sparse\\attention, reading only\\$b\%$ of the cache};
+  \node[blue,minimum width=3.6cm,minimum height=2.5cm] (ver) at (1.8,-13.98)  {\textbf{Full-model}\\\textbf{verification}\\one full read\\checks all $k$ tokens};
   \draw[flow] (in)--(pre); \draw[flow] (pre)--(sco); \draw[flow] (sco)--(cho);
   \draw[flow] (cho)--(dra); \draw[flow] (dra)--(ver); \draw[flow] (ver)--(in);
+  \end{scope}
+  \end{scope}
 \end{tikzpicture}
 \end{document}

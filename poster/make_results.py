@@ -4,7 +4,6 @@
     bash poster/make_pngs.sh             # -> PDF and PNG
 
 Used on the poster:   results_both (table), context_both (speedup and how often CoverSpec speculates), live_run, kv_share, batch_sizes
-One GPU per file:     results_table_<gpu>, speedup_vs_context_<gpu>, when_it_speculates_<gpu>  (to paste side by side)
 
 A6000: figures/a6000/why_speedup.csv (like-for-like: plain decoding's estimated time for the same tokens / the run's time).
 A100:  figures/a100/batch_sizes_avg.csv (measured, geometric mean of math and code), batch_context.csv.
@@ -187,24 +186,6 @@ def legend_bars(o, x, y, w=3.9):
           f"\\fill[clight] ({x + w},{y - 0.1}) rectangle ++(0.45,0.2);", node(x + w + 0.57, y, "simple rule speculates", "anchor=west,font=\\sm")]
 
 
-def tag(gpu, y):
-    return node(0, y, rf"Qwen3-1.7B $\cdot$ {GPUS[gpu]} $\cdot$ batch 16", "anchor=west,text=cmute,font=\\sm\\bfseries")
-
-
-def one_gpu(gpu):
-    mid = LEFT + (14.2 - LEFT) / 2
-    o = [tag(gpu, 4.0)]
-    legend_lines(o, 5.6, 4.0)
-    draw_speedup(o, gpu, 0, 3.1)
-    o.append(node(mid, -1.2, XT, "text=cmute,font=\\sm"))
-    write(f"speedup_vs_context_{gpu}", f"Speedup against batch context, {GPUS[gpu]}", o)
-    o = [tag(gpu, 3.3)]
-    legend_bars(o, 5.9, 3.3)
-    draw_share(o, gpu, 0, 2.1)
-    o.append(node(mid, -1.2, XT, "text=cmute,font=\\sm"))
-    write(f"when_it_speculates_{gpu}", f"How often CoverSpec speculates, {GPUS[gpu]}", o)
-
-
 def context_both():
     o = []
     legend_lines(o, LEFT, 0)
@@ -334,9 +315,6 @@ def batch_sizes():
 
 
 results_table(["a6000", "a100"], "results_both")
-for g in GPUS:
-    results_table([g], f"results_table_{g}")
-    one_gpu(g)
 context_both()
 live_run()
 kv_share()
