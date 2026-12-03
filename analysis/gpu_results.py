@@ -42,7 +42,9 @@ plt.rcParams.update({"font.size": 10, "axes.spines.top": False, "axes.spines.rig
 def methods():
     """name -> (results root, workload -> run label)"""
     best = json.load(open(BEST))[M]
-    rule = {r["workload"]: f"live_rule_k{r['k']}_b{round(float(r['b']) * 100)}_ctx{r['min_total_context']}_v2"
+    # a rule with k = 0 (A100, chat) never speculates, so it is the vanilla run
+    rule = {r["workload"]: "vanilla" if int(r["k"]) == 0 else
+            f"live_rule_k{r['k']}_b{round(float(r['b']) * 100)}_ctx{r['min_total_context']}_v2"
             for r in csv.DictReader(open(RULES)) if r["model"] == M}
     v2 = "live_coverspec_k0-4-8"
     return {"CoverSpec": ("results_live", lambda w: f"{v2}_v2"),
@@ -64,7 +66,7 @@ def collect():
             dv = load(v)
             base = {n: score(dv, n) for n in CUTS}
             for m, (root, label) in methods().items():
-                d = run_dir(PRE + root, M, wl, label(wl), s, sp)
+                d = run_dir(PRE + ("results" if label(wl) == "vanilla" else root), M, wl, label(wl), s, sp)
                 if not d:
                     print(f"missing: {m}, {name}, seed {s}")
                     continue

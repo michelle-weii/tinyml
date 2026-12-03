@@ -1,0 +1,22 @@
+{
+  "Qwen3-1.7B": {
+    "chat": {
+      "k": 4,
+      "b": 0.1,
+      "policy": "fixed_k4_b10",
+      "tokens_per_s": 854.8
+    },
+    "code": {
+      "k": 8,
+      "b": 0.1,
+      "policy": "fixed_k8_b10",
+      "tokens_per_s": 767.56
+    },
+    "math": {
+      "k": 4,
+      "b": 0.1,
+      "policy": "fixed_k4_b10",
+      "tokens_per_s": 840.42
+    }
+  }
+}

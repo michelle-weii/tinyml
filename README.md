@@ -9,8 +9,8 @@ is kept for reference only. **W&B:** <https://forge.coreweave.com/wandb/michelle
 
 ## A6000 results (Qwen3-1.7B, batch 16): use these for the poster
 Everything in this section was trained, tuned and measured on A6000 GPUs. These are real GPU runs with every cost counted, not
-simulations. Don't mix them with A100 numbers: vanilla is about 2x faster there, so speedups are smaller. A100 runs are kept separate
-and are not included here.
+simulations. Don't mix them with A100 numbers: vanilla is about 2x faster there, so speedups are smaller. A100 runs are in
+[their own section](#a100-results-qwen3-17b-batch-16-to-128-separate-from-the-a6000-ones).
 
 **Short version:** CoverSpec decodes **1.15x** faster than vanilla on average and up to **1.38x** on AIME 2026. The best fixed (k, b)
 gets 1.08x. The speedup comes from speculating when the batch holds a lot of context. CoverSpec's edge over a fixed config comes
@@ -129,6 +129,59 @@ AIME 2026 requests are cut off at the 16K cap, and those long outputs drive much
 [analysis/gpu_results.py](analysis/gpu_results.py) (table, first and last figure), [analysis/why_speedup.py](analysis/why_speedup.py)
 (cause of the speedup and the [like-for-like table per workload](figures/a6000/table_like_for_like.md)), [analysis/check_gpu_separation.py](analysis/check_gpu_separation.py) (no run mixes GPUs). Don't use
 `figures/poster/fig_live_headline` for A6000-only results: it shows 1.7B (A6000) next to 8B (A100).
+
+## A100 results (Qwen3-1.7B, batch 16 to 128): separate from the A6000 ones
+Everything here was trained, tuned and measured on A100s: its own training logs, predictor, timing model and baselines. Don't average
+or compare these with the A6000 numbers above. Vanilla is about 2x faster on this GPU, so there is less to gain.
+
+**Short version:** at batch 16 CoverSpec is **1.00x** vanilla on average (math 1.05x, AIME 2026 1.14x, code 1.07x, chat 0.89x). The best
+fixed (k, b) is at 0.90x and the simple rule at 1.07x. Speculation helps most at batch 32: about 1.2x on math and code.
+
+### Batch 16, speedup over vanilla (like-for-like, 3 seeds)
+| method | math | AIME 2026 | code | chat | average* |
+|---|---|---|---|---|---|
+| CoverSpec | 1.05x (1.01-1.07) | 1.14x (1.13-1.16) | 1.07x (1.02-1.12) | 0.89x (0.84-0.93) | **1.00x** |
+| CoverSpec, no coverage | 1.04x (1.02-1.06) | 1.17x (1.15-1.18) | 1.12x (1.09-1.16) | 0.90x (0.85-0.95) | **1.02x** |
+| CoverSpec, k only | 1.05x (1.00-1.08) | 1.08x (1.05-1.13) | 1.04x (1.00-1.08) | 0.89x (0.83-0.92) | **0.99x** |
+| CoverSpec, b only | 1.03x (0.99-1.05) | 1.05x (1.04-1.06) | 1.04x (1.01-1.06) | 0.69x (0.62-0.74) | **0.90x** |
+| Simple rule | 1.07x (1.05-1.11) | 1.17x (1.16-1.18) | 1.13x (1.06-1.17) | 1.00x (1.00-1.00) | **1.07x** |
+| Online α | 0.92x (0.91-0.93) | 1.03x (0.99-1.06) | 1.04x (0.99-1.09) | 0.90x (0.85-0.93) | **0.95x** |
+| Best fixed (k, b) on dev | 1.04x (1.02-1.07) | 1.10x (1.06-1.13) | 1.02x (1.00-1.04) | 0.69x (0.66-0.73) | **0.90x** |
+
+Like-for-like: vanilla's time for exactly the tokens each run produced, divided by the run's own time. Mean (range) over 3 seeds.
+*Geometric mean of math, code and chat. On chat the tuned rule is "never speculate", so it is the vanilla run.
+
+![speedup vs batch context, A100](figures/a100/fig_why_speedup.png)
+
+### Batch size (measured speedup over vanilla, math / code, mean of 3 seeds)
+| batch | max output tokens | CoverSpec | no coverage | k only | simple rule | best fixed |
+|---|---|---|---|---|---|---|
+| 16 | 16K | 1.04 / 1.05 | 1.03 / 1.11 | 1.04 / 1.03 | 1.06 / 1.12 | 1.02 / 1.00 |
+| 32 | 16K | 1.23 / 1.18 | 1.26 / 1.24 | 1.23 / 1.16 | 1.27 / 1.23 | 1.23 / 1.18 |
+| 64 | 8K | 1.09 / 1.09 | 1.16 / 1.17 | 1.11 / 1.09 | 1.17 / 1.17 | 1.16 / 1.07 |
+| 128 | 3K | 0.86 / 0.86 | 0.90 / 0.93 | 0.88 / 0.87 | 0.93 / 0.99 | 0.96 / 0.89 |
+
+**Only batch 16 and 32 are directly comparable.** Batch 64 and 128 needed a lower output cap to fit in memory, so their requests stay
+shorter, which by itself hurts speculation. Chat is in the CSV too, but its measured speedups are distorted by answer length (best fixed
+on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat from the batch-size file.
+
+### What we can say
+- Going from batch 16 to 32 at the same output cap raises the speedup for every method on math and code: more total context means
+  more KV reads to save.
+- The simple rule is ahead of or tied with CoverSpec at every batch size. Coverage doesn't help: "no coverage" is equal or better in
+  most cells, and computing coverage costs time that grows with the batch.
+- On chat, CoverSpec turns speculation off and still loses about 11%: that is the overhead of the live engine.
+
+### Data for plots
+| file | one row per | use it for |
+|---|---|---|
+| [figures/a100/batch_sizes.csv](figures/a100/batch_sizes.csv) | batch size, workload, seed, method | speedup vs batch size (math and code) |
+| [figures/a100/why_speedup.csv](figures/a100/why_speedup.csv) | workload, seed, method, context bin, speculating or not | batch 16: like-for-like speedup = sum of `vanilla_ms` / sum of `ms` |
+| [figures/a100/table_like_for_like.md](figures/a100/table_like_for_like.md) | method | the batch-16 table above |
+| [figures/a6000/runs.csv](figures/a6000/runs.csv), [figures/a6000/why_speedup.csv](figures/a6000/why_speedup.csv) | same layouts | the A6000 results |
+
+`speedup` is always tokens/s divided by vanilla's at the same seed, batch size and GPU. Scripts:
+[analysis/a100_batch_sizes.py](analysis/a100_batch_sizes.py), [analysis/why_speedup.py](analysis/why_speedup.py) (`a100`).
 
 ---
 

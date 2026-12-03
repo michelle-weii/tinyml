@@ -1,0 +1,4 @@
+model,workload,k,b,min_total_context,dev_tokens_per_s
+Qwen3-1.7B,chat,0,0.0,0,991.9771798648968
+Qwen3-1.7B,code,4,0.1,65536,823.3528903056141
+Qwen3-1.7B,math,4,0.1,32768,935.3265189386071

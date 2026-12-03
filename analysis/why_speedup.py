@@ -45,7 +45,7 @@ def main():
             assert err < 0.02, (v, err)
             for m in methods():
                 root, label = methods()[m]
-                d = run_dir(PRE + root, M, wl, label(wl), s, sp)
+                d = run_dir(PRE + ("results" if label(wl) == "vanilla" else root), M, wl, label(wl), s, sp)
                 if not d:
                     continue
                 g = steps(d)
