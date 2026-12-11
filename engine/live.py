@@ -36,9 +36,7 @@ LIVE_POLICIES = ("coverspec", "online_alpha", "draft_only", "rule")
 
 
 def load_cost_model(path: str) -> CostModel:
-    d = json.load(open(path))
-    coefficients = {int(k): np.asarray(v, dtype=float) for k, v in d["coefficients"].items()}
-    return CostModel(coefficients, int(d["min_budget"]), {int(k): float(v) for k, v in d["fit_error"].items()})
+    return CostModel.from_json(path)
 
 
 def policy_label(name: str, draft_lengths: Sequence[int], budgets: Sequence[float], allow_k0: bool,

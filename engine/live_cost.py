@@ -40,6 +40,8 @@ def main():
     ap.add_argument("--splits", nargs="+", default=["test", "test_unseen"])
     ap.add_argument("--min_budget", type=int, default=32)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--batch_squared", action="store_true",
+                    help="add a batch_size^2 term per k (cost growing faster than linearly at large batches)")
     args = ap.parse_args()
 
     frames, runs = [], 0
@@ -54,11 +56,13 @@ def main():
     if not frames:
         raise SystemExit(f"no finished {args.model} runs for splits {args.splits} under {args.results}")
     rows = pd.concat(frames, ignore_index=True)
-    model = CostModel.fit(rows, args.min_budget)
+    model = CostModel.fit(rows, args.min_budget, batch_squared=args.batch_squared)
     out = dict(model=args.model, min_budget=args.min_budget, splits=args.splits, runs=runs, rows=len(rows),
                coefficients={str(k): [float(x) for x in v] for k, v in model.coefficients.items()},
                fit_error={str(k): float(v) for k, v in model.fit_error.items()},
                columns=["c0_ms", "ms_per_verify_token", "ms_per_draft_token", "ms_per_request"])
+    if args.batch_squared:
+        out["batch_squared"] = {str(k): v for k, v in model.batch_squared.items()}   # ms per request^2
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     tmp = f"{args.out}.{os.getpid()}.tmp"          # several live jobs may fit at once: write atomically
     with open(tmp, "w") as f:

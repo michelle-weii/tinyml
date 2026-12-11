@@ -94,4 +94,4 @@ def scale_kv(cost_model, scale: float):
     from .cost import CostModel
     factor = np.array([1.0, scale, scale, 1.0])
     return CostModel({k: c * factor for k, c in cost_model.coefficients.items()}, cost_model.min_budget,
-                     dict(cost_model.fit_error))
+                     dict(cost_model.fit_error), dict(cost_model.batch_squared))

@@ -1,10 +1,11 @@
 """How well the A100 timing model predicts step time at each batch size, measured on the live A100 runs.
 
     python analysis/cost_by_batch.py          # CPU only, a few minutes; run where the logs are (the cluster)
+    python analysis/cost_by_batch.py cost_a100/Qwen3-1.7B_sq.json      # the same check for another timing model
 
 cost_a100/Qwen3-1.7B.json was fitted once on timing runs at batch 16, 32, 64 and 128 (jobs/bigbatch/refit.sbatch).
 It reports one fit error over all of them, about 4-5%. This script breaks that down by batch size and k on the
-live runs in Figure 3 (every policy, every seed), using the same rows as the fit (engine/live_cost.py).
+A100 runs in Figure 3 (every policy, every seed), using the same rows as the fit (engine/live_cost.py).
 
     signed_err > 0   the model predicts steps slower than they really are
     signed_err < 0   the model predicts steps faster than they are; for k > 0, the policy
@@ -12,10 +13,9 @@ live runs in Figure 3 (every policy, every seed), using the same rows as the fit
 
 It also reports how often CoverSpec speculated at each batch size. If the k > 0 rows at batch 128 show a clearly
 negative signed error that the smaller batches don't, that would explain why CoverSpec falls to 0.87x there.
--> a100/figures/cost_by_batch.csv
+-> a100/figures/cost_by_batch.csv (or cost_by_batch_<name>.csv for another timing model)
 """
 import glob
-import json
 import os
 import sys
 
@@ -28,16 +28,18 @@ from engine.live_cost import cost_rows  # noqa: E402
 from sim.cost import CostModel  # noqa: E402
 
 MODEL = "Qwen3-1.7B"
-ROOTS = {16: "results_bs16_a100", 32: "results_bs32", 64: "results_bs64", 128: "results_bs128"}
-OUT = "a100/figures/cost_by_batch.csv"
-
-fit = json.load(open(f"cost_a100/{MODEL}.json"))
-cost = CostModel({int(k): np.array(v) for k, v in fit["coefficients"].items()}, fit["min_budget"],
-                 {int(k): v for k, v in fit["fit_error"].items()})
+# the separate A100 pipeline that Figure 3 uses (analysis/a100_batch_sizes.py)
+ROOTS = {16: ["a100/results", "a100/results_live", "a100/results_control"], 32: ["a100/results_bs32"],
+         64: ["a100/results_bs64"], 128: ["a100/results_bs128"]}
+COST = sys.argv[1] if len(sys.argv) > 1 else f"cost_a100/{MODEL}.json"
+NAME = os.path.basename(COST)[:-5].replace(MODEL, "").strip("_")
+OUT = "a100/figures/cost_by_batch" + (f"_{NAME}" if NAME else "") + ".csv"
+cost = CostModel.from_json(COST)
+print(f"timing model {COST}" + (" (with batch-squared term)" if cost.batch_squared else ""))
 
 frames = []
-for batch, root in ROOTS.items():
-    for path in sorted(glob.glob(f"{root}/{MODEL}/*/*/seed*/test/positions.parquet")):
+for batch, roots in ROOTS.items():
+    for path in sorted(p for root in roots for p in glob.glob(f"{root}/{MODEL}/*/*/seed*/test/positions.parquet")):
         run = os.path.dirname(path)
         if not os.path.exists(os.path.join(run, "DONE")):
             continue
