@@ -7,6 +7,9 @@ replay simulator built from logged runs (simulated numbers leave out predictor a
 **Start with the A6000 results right below:** they are the current results. Everything under [Older notes](#older-notes-may-be-out-of-date)
 is kept for reference only. **W&B:** <https://forge.coreweave.com/wandb/michelle-wei899-massachusetts-institute-of-technology/coverspec>
 
+**Newest (Dec 12):** [extra experiments for the report](#extra-experiments-for-the-report-dec-12): rule thresholds across GPUs, a batch-squared
+timing term, and two simulation analyses.
+
 **Poster:** [PDF](poster/coverspec_poster.pdf), [LaTeX](poster/coverspec_poster.tex). Every figure is also a PNG and PDF in
 [poster/visuals/](poster/visuals/), drawn from the CSVs in `figures/` by [poster/make_results.py](poster/make_results.py). To rebuild:
 `python poster/make_results.py && bash poster/make_pngs.sh && bash poster/make_poster.sh`.
@@ -204,6 +207,109 @@ on chat at batch 16 is 1.14x measured, 0.69x like-for-like), so don't plot chat 
 `speedup` is tokens/s divided by vanilla's at the same seed, batch size and GPU, except in `batch_sizes_avg.csv`, where it is like-for-like. Scripts:
 [analysis/a100_batch_sizes.py](analysis/a100_batch_sizes.py), [analysis/a100_batch_table.py](analysis/a100_batch_table.py), [analysis/why_speedup.py](analysis/why_speedup.py) (`a100`).
 Per-run summaries: `a100/results*/` (batch 16: `results`, `results_live`, `results_control`; larger: `results_bs32`, `results_bs64`, `results_bs128`).
+
+## Extra experiments for the report (Dec 12)
+24 live GPU runs (Qwen3-1.7B, seeds 0-2) and two simulation analyses. Speedups are like-for-like, as in the A100 tables above.
+
+**Short version:**
+- **The simple rule doesn't need a precise threshold on code.** With the other GPU's threshold it runs as fast, within noise.
+- **A batch-squared timing term doesn't fix CoverSpec at batch 128** (0.87x before, 0.88x after).
+- **At batch 128, more than half of the lost time is in steps where speculation is off**, which a better timing model can't fix.
+- **In simulation, little of the oracle's gain is predictable,** and adapting b on top of k adds at most about 3% at real KV costs.
+
+### 1. Does the simple rule need a threshold tuned for each GPU?
+The rule turns speculation on once the batch holds enough context. We ran each GPU with the threshold tuned on the other one, wherever the two differ. Batch 16.
+
+| GPU | workload | own threshold | other GPU's threshold | CoverSpec |
+|---|---|---|---|---|
+| A6000 | code | 32K: 1.36x (1.16-1.47) | **64K: 1.39x (1.25-1.46)** | 1.34x (1.24-1.40) |
+| A6000 | chat | 16K: 1.00x (0.93-1.11) | never: 1.00x (vanilla) | 1.01x (0.95-1.10) |
+| A100 | code | 64K: 1.13x (1.06-1.17) | 32K: 1.11x (1.06-1.19) | 1.07x (1.02-1.12) |
+| A100 | chat | never: 1.00x (vanilla) | **16K: 0.92x (0.80-1.04)** | 0.89x (0.84-0.93) |
+
+Mean (range) over 3 seeds; **bold** = new runs. Math uses 32K on both GPUs, so there is nothing to swap.
+
+- **Code:** 32K and 64K tie on both GPUs, even though 64K speculates on about 27% of steps and 32K on about 54%.
+- **Chat:** with the 16K threshold, the A100 speculates on under 1% of steps. The 0.92x therefore isn't a cost of speculating at the wrong
+  time. It is noise between seeds plus, probably, the overhead of the live engine. "Never" is the safer choice there.
+
+### 2. Does a batch-squared timing term fix CoverSpec at large batches?
+**Why we tried it:** CoverSpec falls to 0.87x at batch 128 on the A100. Its timing model is linear in batch size. If steps really got
+more expensive faster than that, CoverSpec would think speculation is cheaper than it is and use it too often. We refit the model on the
+same timing runs with a batch-size-squared term, then reran CoverSpec with nothing else changed.
+
+| batch | workload | linear timing model | with squared term | steps speculating, linear | steps speculating, squared |
+|---|---|---|---|---|---|
+| 16 | math | 1.05x (1.01-1.07) | 1.00x (0.96-1.07) | 43% | 41% |
+| 16 | code | 1.07x (1.03-1.12) | 1.09x (1.02-1.15) | 37% | 37% |
+| 64 | math | 1.11x (1.09-1.13) | 1.12x (1.11-1.15) | 40% | 36% |
+| 64 | code | 1.11x (1.10-1.13) | 1.13x (1.11-1.14) | 42% | 38% |
+| 128 | math | 0.87x (0.84-0.91) | 0.87x (0.84-0.90) | 14% | 11% |
+| 128 | code | 0.88x (0.88-0.88) | 0.89x (0.87-0.91) | 23% | 20% |
+
+Averaged over math and code and paired by seed, the change is -1.6% at batch 16 (-6.7 to +3.2), +1.6% at 64 (-0.5 to +4.4) and +1.2% at
+128 (+0.4 to +1.7). These are ties at batch 16 and 64. At 128 all three seeds improve slightly, but CoverSpec is still well below vanilla.
+
+**The squared term came out negative** for every k. In the timing runs, step time grows slightly *slower* than linearly with batch size,
+the opposite of what we expected. The new model also predicts the live batch-128 runs no better:
+
+| batch 128, predicted vs real step time | k=0 | k=4 | k=8 |
+|---|---|---|---|
+| linear | -10.2% | -7.6% | -4.2% |
+| with squared term | -10.3% | -8.3% | -4.7% |
+
+Negative = the model predicts steps are faster than they are. Averaged over all live A100 batch-128 runs.
+
+**Where the time goes at batch 128** (linear model; time lost against vanilla, as % of vanilla's time):
+
+| | math | code |
+|---|---|---|
+| steps with speculation off | 9.4% lost (0.82x vanilla's speed) | 7.8% lost (0.80x) |
+| steps with speculation on | 5.8% lost (0.91x) | 6.3% lost (0.92x) |
+
+Both kinds of step lose time. With speculation off, CoverSpec does the same decoding as vanilla, so that loss is overhead, probably from the predictor,
+coverage and engine bookkeeping. Even perfect on/off choices would leave CoverSpec below vanilla here until that overhead is reduced.
+
+### 3. How much of the oracle's gain is predictable? (simulated)
+The oracle picks the best (k, b) knowing how many tokens each step will accept. Here it sees only the acceptance of *nearby* steps of the
+same request, not the step it is choosing for.
+
+| speedup over vanilla, batch 16 | 1.7B | 8B |
+|---|---|---|
+| full oracle (knows this step) | 1.43x | 1.14x |
+| best with nearby steps only | 1.23x (±2 steps) | 1.06x (±4 steps) |
+| CoverSpec | 1.19x | 1.04x |
+
+Without knowing the current step, the oracle keeps only about half of its gain. The rest is step-to-step luck that a request's
+own acceptance history can't predict. CoverSpec is within 2-4 points of what is left, so a predictor built on that history has little
+room to improve.
+
+![oracle headroom](figures/headroom/fig_headroom.png)
+
+### 4. When does adapting b pay off? (simulated)
+Gain from adapting b and k together over adapting k alone at the best fixed b:
+
+| batch | 16 | 32 | 64 | 128 |
+|---|---|---|---|---|
+| 1.7B: KV reads, share of a draft step | 14% | 24% | 36% | 50% |
+| 1.7B: CoverSpec | +0.1% | +1.3% | +2.4% | +2.6% |
+| 8B: KV reads, share of a draft step | 5% | 11% | 18% | 30% |
+| 8B: CoverSpec | +0.4% | +0.4% | +2.7% | +2.1% |
+
+The gain grows as KV reads take up more of each step but stays under 3%, less than the noise between live seeds. With KV cost artificially raised 8x
+at batch 16, CoverSpec's adaptive b loses 4.8% on 1.7B.
+
+![when adapting b pays off](figures/kb_regime/fig_kb_regime.png)
+
+### Files
+| what | where |
+|---|---|
+| like-for-like tables and per-seed numbers | [figures/report_extras/](figures/report_extras/), from [analysis/report_like_for_like.py](analysis/report_like_for_like.py) (needs the step logs on the cluster) |
+| raw tokens/s tables | `rule_transfer.md` and `costsq.md` in the same folder, from [analysis/report_extras.py](analysis/report_extras.py) (summaries only) |
+| timing-model error by batch size | [cost_by_batch.csv](a100/figures/cost_by_batch.csv) (linear), [cost_by_batch_sq.csv](a100/figures/cost_by_batch_sq.csv) (squared) |
+| refit timing model | [cost_a100/Qwen3-1.7B_sq.json](cost_a100/Qwen3-1.7B_sq.json) |
+| simulation analyses | [figures/headroom/](figures/headroom/), [figures/kb_regime/](figures/kb_regime/) |
+| jobs | [jobs/report/](jobs/report/), [jobs/bigbatch/analysis.sbatch](jobs/bigbatch/analysis.sbatch) |
 
 ---
 

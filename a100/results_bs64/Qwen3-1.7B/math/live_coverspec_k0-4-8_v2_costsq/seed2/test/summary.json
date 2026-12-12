@@ -1,0 +1,82 @@
+{
+  "min_budget": 32,
+  "temperature": 0.65,
+  "schedule": "lockstep",
+  "cycle0": "prefill",
+  "merge_batches": 4,
+  "max_new_tokens": 8192,
+  "prefill_tokens": 2048,
+  "engine": "coverspec-engine-1",
+  "sparsespec_commit": "5c9616c",
+  "model_id": "Qwen/Qwen3-1.7B",
+  "prompts_file": "math_test.jsonl",
+  "max_prompts": 0,
+  "live": true,
+  "live_policy": "coverspec",
+  "live_k": [
+    4,
+    8
+  ],
+  "live_b": [
+    0.02,
+    0.05,
+    0.1
+  ],
+  "live_k0": true,
+  "cost_model": "cost_a100/Qwen3-1.7B_sq.json",
+  "predictor": "a100/predictors/Qwen3-1.7B/full.npz",
+  "live_v2": true,
+  "rule_ctx": null,
+  "model_load_s": 30.265855666948482,
+  "batches": 3,
+  "requests": 160,
+  "output_tokens": 1101504,
+  "logged_tokens": 1101398,
+  "cycle_s": 431.28280512290075,
+  "prefill_s": 0.5779705729801208,
+  "logging_s": 1.8740243170177564,
+  "wall_s": 433.7438104999019,
+  "tok_per_s_cycles": 2553.7721117495967,
+  "tok_per_s_wall": 2539.526728301865,
+  "per_batch": [
+    {
+      "batch_id": 0,
+      "requests": 64,
+      "output_tokens": 435958,
+      "max_output": 8192,
+      "wall_s": 156.11160276294686,
+      "capped": 41,
+      "cycles": 3388,
+      "cycle_ms": 155139.76183044724,
+      "logged_tokens": 435916,
+      "prefill_ms": 218.14246894791722,
+      "logging_ms": 751.1338695185259
+    },
+    {
+      "batch_id": 1,
+      "requests": 64,
+      "output_tokens": 447682,
+      "max_output": 8192,
+      "wall_s": 163.32371961697936,
+      "capped": 46,
+      "cycles": 3615,
+      "cycle_ms": 162410.2934297407,
+      "logged_tokens": 447636,
+      "prefill_ms": 249.3125720648095,
+      "logging_ms": 661.4781421376392
+    },
+    {
+      "batch_id": 2,
+      "requests": 32,
+      "output_tokens": 217864,
+      "max_output": 8192,
+      "wall_s": 114.30848811997566,
+      "capped": 18,
+      "cycles": 3955,
+      "cycle_ms": 113732.74986271281,
+      "logged_tokens": 217846,
+      "prefill_ms": 110.51553196739405,
+      "logging_ms": 461.4123053615913
+    }
+  ]
+}
