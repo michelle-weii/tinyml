@@ -36,6 +36,7 @@ import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
+ORIGINAL_REPO = "/data/cl/u/mjwei/tinyml"   # where the template jobs were first generated
 M = "Qwen3-1.7B"
 COST = f"cost_a100/{M}.json"
 TIMING_CONFIGS = [(0, 0.0), (4, 0.02), (4, 0.10), (8, 0.02), (8, 0.10)]
@@ -60,7 +61,7 @@ def header(job_name, gpu_model="Qwen3-8B", time_limit="6:00:00"):
     keep = [l for l in head.splitlines() if not l.startswith("[ -f ") and not l.startswith("# ")]
     text = re.sub(r"--job-name=\S+", f"--job-name={job_name}", "\n".join(keep))
     text = re.sub(r"#SBATCH --time=\S+", f"#SBATCH --time={time_limit}", text)
-    return text + "\n"
+    return text.replace(ORIGINAL_REPO, REPO) + "\n"   # point the job at this checkout, wherever it is
 
 
 def engine_cmd(model, workload, split, prompts, flags, out, seed=0, batch=16, merge=1, max_new=16384, max_prompts=0):

@@ -20,6 +20,8 @@ Model -> GPU (fixed by the plan): Qwen3-8B on A100-80GB, Qwen3-1.7B on A6000.
 """
 import argparse, csv, glob, json, os
 
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 from common import CONFIGS, MAX_NEW_TOKENS, cfg_policy, run_dir
 
 MODELS = {"Qwen3-8B": dict(gpu="a100", model_id="Qwen/Qwen3-8B"),
@@ -96,7 +98,8 @@ def main():
                                   prompts=f, policy=policy, k=k, b=b, seed=seed, batch_size=bs,
                                   max_new_tokens=cap, max_prompts=n if smoke else 0, out=out)
                     try:
-                        script = templates[m["gpu"]].format(**fields)
+                        script = templates[m["gpu"]].format(**fields).replace(
+                            "/data/cl/u/mjwei/tinyml", REPO_ROOT)   # run in this checkout
                     except KeyError as e:
                         raise SystemExit(f"{m['gpu']} template uses unknown placeholder {e}")
                     jobs.append(dict(fields, est_hours=round(est, 2), script=guard(script, out)))

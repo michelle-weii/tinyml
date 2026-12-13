@@ -2,8 +2,9 @@
 # Driver for the separate A100 pipeline (jobs/make_a100_jobs.py). Run detached: setsid nohup bash jobs/a100_redo.sh >/dev/null 2>&1 &
 #   train logs -> predictor -> predictor runs;  in parallel: runs without a predictor;  then: dev choices -> baselines
 # Failed jobs are resubmitted, up to 2 retries each. Progress: jobs/logs/a100_redo.log
-cd /data/cl/u/mjwei/tinyml
-PY=/data/cl/u/mjwei/coverspec_env/venv/bin/python
+cd "$(dirname "$0")/.."
+source engine/env.sh
+PY=python
 L=jobs/logs; log=$L/a100_redo.log; tries=$L/a100_redo.retries; : > $tries
 say() { echo "$(date '+%m-%d %H:%M') $*" >> $log; }
 missing() { grep '^go "' jobs/a100/submit_$1.sh | while read -r _ out name; do out=${out//\"/}; [ -f "$out/DONE" ] || echo "$name"; done; }
