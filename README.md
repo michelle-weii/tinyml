@@ -111,8 +111,9 @@ python -m engine.live_cost --results results --model Qwen3-1.7B --splits train d
 ```
 
 This fits, for each draft length, step time as a linear function of the KV entries read by verification and by the
-drafts and of the number of requests, using the finished fixed-configuration and plain-decoding runs on the train and dev prompts. The fits we used
-are in `cost_v2/` (A6000) and `cost_a100/` (A100). Use a timing model only on the GPU type it was fitted on.
+drafts and of the number of requests, using the finished fixed-configuration and plain-decoding runs on the splits you pass
+(the command above uses train and dev). The fits we used differ: `cost_v2/` (A6000) was fitted on the test-prompt runs, and
+`cost_a100/` (A100) on train-prompt runs at batch sizes 16 to 128. Use a timing model only on the GPU type it was fitted on.
 
 ### 3. Train the acceptance predictor
 
