@@ -2,3 +2,4 @@ numpy
 pandas
 pyarrow
 matplotlib
+torch  # only for `reproduce.sh test` (engine unit tests, CPU build is fine)
